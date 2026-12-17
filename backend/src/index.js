@@ -1,0 +1,45 @@
+import 'dotenv/config'
+import path from 'path'
+import express from 'express'
+import cookieParser from 'cookie-parser'
+import cors from 'cors'
+import { initializeDatabase } from './config/db.js'
+import { authRouter } from './routes/auth.js'
+import { adminsRouter } from './routes/admins.js'
+import { foldersRouter } from './routes/folders.js'
+import { mediaRouter } from './routes/media.js'
+import { tagsRouter } from './routes/tags.js'
+import { studyAssistantRouter } from './routes/study-assistant.js'
+
+const app = express()
+const port = Number(process.env.PORT || 4000)
+
+app.use(cors({ origin: true, credentials: true }))
+app.use(express.json({ limit: '36kb' }))
+app.use(cookieParser())
+app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')))
+
+app.use('/api/auth', authRouter)
+app.use('/api/admins', adminsRouter)
+app.use('/api/folders', foldersRouter)
+app.use('/api/media', mediaRouter)
+app.use('/api/tags', tagsRouter)
+app.use('/api/study-assistant', studyAssistantRouter)
+
+app.get('/api/health', (request, response) => {
+  response.json({ ok: true })
+})
+
+app.use((error, request, response, next) => {
+  if (response.headersSent) return next(error)
+  console.error(error)
+  response.status(500).json({ error: 'An unexpected server error occurred.' })
+})
+
+initializeDatabase()
+  .catch(error => console.error('Database initialization failed:', error.message))
+  .finally(() => {
+    app.listen(port, '0.0.0.0', () => {
+      console.log(`Pro TRUTH LMS API listening on http://0.0.0.0:${port}`)
+    })
+  })

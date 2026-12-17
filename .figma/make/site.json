@@ -1,0 +1,10 @@
+{
+  "description": "Manage online courses, lessons, quizzes, assignments, grading, and learner progress with AI-powered tools for students, instructors, and administrators.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

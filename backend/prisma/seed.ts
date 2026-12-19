@@ -34,7 +34,8 @@ async function main() {
     { name: RoleName.CURRICULUM_DESIGNER, description: 'Design and revise curriculum.' },
     { name: RoleName.FACILITATOR, description: 'Teach and guide learners.' },
     { name: RoleName.ASSESSMENT_OFFICER, description: 'Manage assessment quality and evaluation.' },
-    { name: RoleName.ADMINISTRATOR, description: 'Maintain platform and access controls.' },
+    { name: RoleName.ADMINISTRATOR, description: 'Main administrator with full platform access.' },
+    { name: RoleName.SUB_ADMIN, description: 'Sub-administrator with full platform access except main-admin control.' },
   ]
 
   for (const role of roles) {
@@ -90,9 +91,8 @@ async function main() {
       'assessment:read', 'assessment:create', 'assessment:grade', 'question:read',
       'question:update', 'question:assign', 'report:read',
     ],
-    [RoleName.ADMINISTRATOR]: [
-      'user:read', 'user:manage', 'role:manage', 'settings:manage', 'audit:read',
-    ],
+    [RoleName.ADMINISTRATOR]: permissionNames,
+    [RoleName.SUB_ADMIN]: permissionNames,
   }
 
   for (const [roleName, permissions] of Object.entries(rolePermissions) as [RoleName, string[]][]) {

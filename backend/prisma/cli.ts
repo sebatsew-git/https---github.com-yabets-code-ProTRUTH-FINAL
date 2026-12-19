@@ -10,7 +10,11 @@ const databaseUrl = resolveDatabaseUrl({
 if (databaseUrl) process.env.DATABASE_URL = databaseUrl
 
 const command = isSeed
-  ? [fileURLToPath(new URL('./seed.js', import.meta.url))]
+  ? [
+      '--import',
+      'tsx',
+      fileURLToPath(new URL('./seed.ts', import.meta.url)),
+    ]
   : [
       fileURLToPath(new URL('../node_modules/prisma/build/index.js', import.meta.url)),
       ...commandArgs,

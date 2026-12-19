@@ -21,10 +21,11 @@ const button = 'inline-flex min-h-10 items-center justify-center rounded-lg bg-[
 const lightButton = 'inline-flex min-h-10 items-center justify-center rounded-lg border border-[#dce1e9] bg-white px-4 py-2 text-sm font-semibold text-[#182b47] hover:bg-[#f2f5fa] disabled:cursor-not-allowed disabled:opacity-60'
 
 function optionsForRoles(roles: string[]): UploadOption[] {
+  const hasFullAccess = roles.includes('ADMINISTRATOR') || roles.includes('SUB_ADMIN')
   return [
-    ...(roles.includes('MEMBER') ? [{ endpoint: '/uploads/member', label: 'Assignment file' }] : []),
-    ...(roles.includes('CURRICULUM_DESIGNER') ? [{ endpoint: '/uploads/curriculum', label: 'Curriculum material' }] : []),
-    ...(roles.includes('FACILITATOR') ? [{ endpoint: '/uploads/teaching', label: 'Teaching resource' }] : []),
+    ...(hasFullAccess || roles.includes('MEMBER') ? [{ endpoint: '/uploads/member', label: 'Assignment file' }] : []),
+    ...(hasFullAccess || roles.includes('CURRICULUM_DESIGNER') ? [{ endpoint: '/uploads/curriculum', label: 'Curriculum material' }] : []),
+    ...(hasFullAccess || roles.includes('FACILITATOR') ? [{ endpoint: '/uploads/teaching', label: 'Teaching resource' }] : []),
   ]
 }
 
@@ -179,7 +180,7 @@ export default function FileUploadCenter({ roles }: { roles: string[] }) {
                 <div className="flex flex-wrap gap-2">
                   {downloadUrls[file.id] && <a className={lightButton} href={downloadUrls[file.id]} target="_blank" rel="noopener noreferrer">Open file</a>}
                   <button className={lightButton} type="button" onClick={() => void getDownloadUrl(file)}>{downloadUrls[file.id] ? 'Refresh link' : 'Secure download'}</button>
-                  {file.isOwner && <button className={lightButton} type="button" onClick={() => void deleteFile(file)}>Delete</button>}
+                  {(file.isOwner || roles.includes('ADMINISTRATOR') || roles.includes('SUB_ADMIN')) && <button className={lightButton} type="button" onClick={() => void deleteFile(file)}>Delete</button>}
                 </div>
               </li>
             ))}

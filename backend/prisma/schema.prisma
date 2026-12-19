@@ -65,6 +65,7 @@ enum RoleName {
   FACILITATOR
   ASSESSMENT_OFFICER
   ADMINISTRATOR
+  SUB_ADMIN
 }
 
 enum UserStatus {

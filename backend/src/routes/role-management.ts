@@ -1,0 +1,268 @@
+import { RoleName, UserStatus } from '@prisma/client'
+import { Router } from 'express'
+import type { Request, Response } from 'express'
+import { prisma } from '../config/db.js'
+import { requireLearnerAuth } from '../middleware/auth.js'
+import { getLearnerAccess, MAIN_ADMIN_EMAIL } from '../services/learner-access.js'
+
+const regularRoles: RoleName[] = [
+  RoleName.MEMBER,
+  RoleName.TRAINING_COORDINATOR,
+  RoleName.CURRICULUM_DESIGNER,
+  RoleName.FACILITATOR,
+  RoleName.ASSESSMENT_OFFICER,
+]
+
+type Manager = NonNullable<Awaited<ReturnType<typeof getLearnerAccess>>> & {
+  isMainAdmin: boolean
+}
+
+class RoleManagementError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message)
+  }
+}
+
+export const roleManagementRouter = Router()
+roleManagementRouter.use(requireLearnerAuth)
+
+async function getManager(request: Request, response: Response): Promise<Manager | null> {
+  const learner = request.learner
+  if (!learner) {
+    response.status(401).json({ error: 'Authentication required.' })
+    return null
+  }
+
+  const access = await getLearnerAccess(learner.id)
+  if (!access) {
+    response.clearCookie('auth')
+    response.status(403).json({ error: 'This account has no active role assignment.' })
+    return null
+  }
+  if (!access.permissions.includes('role:manage')) {
+    response.status(403).json({ error: 'You are not allowed to manage user roles.' })
+    return null
+  }
+
+  return {
+    ...access,
+    isMainAdmin: access.user.email.toLowerCase() === MAIN_ADMIN_EMAIL
+      && access.roles.includes(RoleName.ADMINISTRATOR),
+  }
+}
+
+function parseUserId(value: string): number | null {
+  const id = Number(value)
+  return Number.isSafeInteger(id) && id > 0 ? id : null
+}
+
+function selectedRoles(body: unknown, manager: Manager): RoleName[] {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new RoleManagementError(400, 'Submit a list of role names.')
+  }
+
+  const input = body as Record<string, unknown>
+  if (Object.keys(input).length !== 1 || !Object.hasOwn(input, 'roles')) {
+    throw new RoleManagementError(400, 'Only the roles field can be updated.')
+  }
+  const value = input.roles
+  if (!Array.isArray(value) || value.some(role => typeof role !== 'string')) {
+    throw new RoleManagementError(400, 'Submit a list of role names.')
+  }
+
+  const roles = value as string[]
+  if (new Set(roles).size !== roles.length) {
+    throw new RoleManagementError(400, 'A role can only be selected once.')
+  }
+  if (roles.includes(RoleName.ADMINISTRATOR)) {
+    throw new RoleManagementError(403, 'The main administrator role cannot be assigned.')
+  }
+  if (roles.includes(RoleName.SUB_ADMIN)) {
+    if (!manager.isMainAdmin) {
+      throw new RoleManagementError(403, 'Only the main administrator can appoint a sub-administrator.')
+    }
+    if (roles.length !== 1) {
+      throw new RoleManagementError(400, 'The sub-administrator role must be assigned by itself.')
+    }
+    return [RoleName.SUB_ADMIN]
+  }
+  if (roles.length > 3) {
+    throw new RoleManagementError(400, 'A client can have no more than three roles.')
+  }
+  if (roles.some(role => !regularRoles.includes(role as RoleName))) {
+    throw new RoleManagementError(400, 'One or more selected roles are not assignable.')
+  }
+
+  return roles as RoleName[]
+}
+
+roleManagementRouter.get('/users', async (request: Request, response: Response) => {
+  const manager = await getManager(request, response)
+  if (!manager) return
+
+  const users = await prisma.user.findMany({
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      status: true,
+      roles: { select: { role: { select: { name: true } } } },
+    },
+    orderBy: [{ name: 'asc' }, { email: 'asc' }],
+  })
+
+  response.json({
+    users: users.map(user => ({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      status: user.status,
+      roles: user.roles.map(({ role }) => role.name),
+    })),
+    assignableRoles: manager.isMainAdmin
+      ? [...regularRoles, RoleName.SUB_ADMIN]
+      : regularRoles,
+    isMainAdmin: manager.isMainAdmin,
+    mainAdminEmail: MAIN_ADMIN_EMAIL,
+  })
+})
+
+roleManagementRouter.put('/users/:id/roles', async (request: Request, response: Response) => {
+  const manager = await getManager(request, response)
+  if (!manager) return
+
+  const userId = parseUserId(Array.isArray(request.params.id) ? '' : request.params.id)
+  if (userId === null) return response.status(400).json({ error: 'A valid user ID is required.' })
+
+  let roles: RoleName[]
+  try {
+    roles = selectedRoles(request.body, manager)
+  } catch (error) {
+    if (error instanceof RoleManagementError) {
+      return response.status(error.status).json({ error: error.message })
+    }
+    throw error
+  }
+
+  try {
+    const user = await prisma.$transaction(async transaction => {
+      await transaction.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR UPDATE`
+      await transaction.$queryRaw`SELECT "id" FROM "roles" WHERE "name"::text = ${RoleName.SUB_ADMIN} FOR UPDATE`
+
+      const target = await transaction.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          email: true,
+          roles: { select: { role: { select: { name: true } } } },
+        },
+      })
+      if (!target) throw new RoleManagementError(404, 'User not found.')
+      const targetIsMainAdmin = target.email.toLowerCase() === MAIN_ADMIN_EMAIL
+        || target.roles.some(({ role }) => role.name === RoleName.ADMINISTRATOR)
+      if (targetIsMainAdmin) {
+        throw new RoleManagementError(403, 'The main administrator account is protected.')
+      }
+
+      const targetIsSubAdmin = target.roles.some(({ role }) => role.name === RoleName.SUB_ADMIN)
+      if (targetIsSubAdmin && !manager.isMainAdmin) {
+        throw new RoleManagementError(403, 'Only the main administrator can change the sub-administrator.')
+      }
+
+      if (roles.includes(RoleName.SUB_ADMIN)) {
+        const currentSubAdmin = await transaction.userRole.findFirst({
+          where: { role: { name: RoleName.SUB_ADMIN } },
+          select: { userId: true },
+        })
+        if (currentSubAdmin && currentSubAdmin.userId !== userId) {
+          throw new RoleManagementError(409, 'A sub-administrator is already assigned. Remove that assignment first.')
+        }
+      }
+
+      const roleRecords = await transaction.role.findMany({
+        where: { name: { in: roles } },
+        select: { id: true, name: true },
+      })
+      if (roleRecords.length !== roles.length) {
+        throw new RoleManagementError(400, 'One or more selected roles are not configured.')
+      }
+
+      await transaction.userRole.deleteMany({ where: { userId } })
+      if (roleRecords.length) {
+        await transaction.userRole.createMany({
+          data: roleRecords.map(role => ({ userId, roleId: role.id })),
+        })
+      }
+
+      return transaction.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          status: true,
+          roles: { select: { role: { select: { name: true } } } },
+        },
+      })
+    })
+
+    return response.json({
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        status: user.status,
+        roles: user.roles.map(({ role }) => role.name),
+      },
+    })
+  } catch (error) {
+    if (error instanceof RoleManagementError) {
+      return response.status(error.status).json({ error: error.message })
+    }
+    throw error
+  }
+})
+
+roleManagementRouter.put('/users/:id/status', async (request: Request, response: Response) => {
+  const manager = await getManager(request, response)
+  if (!manager) return
+
+  const userId = parseUserId(Array.isArray(request.params.id) ? '' : request.params.id)
+  if (userId === null) return response.status(400).json({ error: 'A valid user ID is required.' })
+
+  const body: unknown = request.body
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return response.status(400).json({ error: 'Choose a valid account status.' })
+  }
+  const input = body as Record<string, unknown>
+  if (Object.keys(input).length !== 1 || !Object.hasOwn(input, 'status')) {
+    return response.status(400).json({ error: 'Only the account status can be updated.' })
+  }
+  const status = input.status
+  if (status !== UserStatus.ACTIVE && status !== UserStatus.INACTIVE) {
+    return response.status(400).json({ error: 'Choose a valid account status.' })
+  }
+
+  const target = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      email: true,
+      roles: { select: { role: { select: { name: true } } } },
+    },
+  })
+  if (!target) return response.status(404).json({ error: 'User not found.' })
+  const targetIsMainAdmin = target.email.toLowerCase() === MAIN_ADMIN_EMAIL
+    || target.roles.some(({ role }) => role.name === RoleName.ADMINISTRATOR)
+  if (targetIsMainAdmin) {
+    return response.status(403).json({ error: 'The main administrator account is protected.' })
+  }
+  if (target.roles.some(({ role }) => role.name === RoleName.SUB_ADMIN) && !manager.isMainAdmin) {
+    return response.status(403).json({ error: 'Only the main administrator can change the sub-administrator.' })
+  }
+  if (userId === manager.user.id && status === UserStatus.INACTIVE) {
+    return response.status(400).json({ error: 'You cannot deactivate your own account.' })
+  }
+
+  await prisma.user.update({ where: { id: userId }, data: { status } })
+  return response.json({ ok: true, status })
+})

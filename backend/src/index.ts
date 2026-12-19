@@ -12,6 +12,7 @@ import { mediaRouter } from './routes/media.js'
 import { tagsRouter } from './routes/tags.js'
 import { studyAssistantRouter } from './routes/study-assistant.js'
 import { uploadsRouter } from './routes/uploads.js'
+import { roleManagementRouter } from './routes/role-management.js'
 import { FileStorageError } from './services/storage.service.js'
 
 const app = express()
@@ -29,6 +30,7 @@ app.use('/api/media', mediaRouter)
 app.use('/api/tags', tagsRouter)
 app.use('/api/study-assistant', studyAssistantRouter)
 app.use('/api/uploads', uploadsRouter)
+app.use('/api/role-management', roleManagementRouter)
 
 app.get('/api/health', (request, response) => {
   response.json({ ok: true })

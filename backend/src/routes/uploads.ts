@@ -48,8 +48,10 @@ function requireUploadAccess(purpose: FileUploadPurpose) {
     if (!access) return
 
     const policy = uploadPolicies[purpose]
-    if (!access.roles.includes(policy.role)
-      || !policy.permissions.every(permission => access.permissions.includes(permission))) {
+    const isPlatformAdmin = access.roles.includes(RoleName.ADMINISTRATOR)
+      || access.roles.includes(RoleName.SUB_ADMIN)
+    if (!isPlatformAdmin && (!access.roles.includes(policy.role)
+      || !policy.permissions.every(permission => access.permissions.includes(permission)))) {
       return response.status(403).json({ error: 'Your assigned role cannot upload files for this purpose.' })
     }
 
@@ -200,7 +202,9 @@ uploadsRouter.delete('/:id', async (request: Request<{ id: string }>, response: 
 
   const file = await prisma.fileUpload.findUnique({ where: { id } })
   if (!file) return response.status(404).json({ error: 'File not found.' })
-  if (file.ownerId !== access.user.id) {
+  const isPlatformAdmin = access.roles.includes(RoleName.ADMINISTRATOR)
+    || access.roles.includes(RoleName.SUB_ADMIN)
+  if (file.ownerId !== access.user.id && !isPlatformAdmin) {
     return response.status(403).json({ error: 'You can only delete files you uploaded.' })
   }
 

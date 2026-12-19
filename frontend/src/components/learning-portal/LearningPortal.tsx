@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../../api/client'
 import StudyAssistant from './StudyAssistant.tsx'
 import FileUploadCenter from '../FileUploadCenter.tsx'
+import RoleManagement from '../RoleManagement.tsx'
 
 const paths = {
   logo: 'M4 5c4-1 6 0 8 2 2-2 4-3 8-2v13c-4-1-6 0-8 2-2-2-4-3-8-2ZM12 7v13M7 9l2 1m-2 3 2 1m6-4 2-1m-2 5 2-1',
@@ -336,7 +337,8 @@ export default function LearningPortal({ initialTime, access }: { initialTime: n
     if (page === 'Files & Uploads') return <>{heading(page, 'Upload role-approved files and access files shared with your role.')}<FileUploadCenter roles={access.roles} /></>
     if (['Training Dashboard', 'Reports and Analytics', 'Training Evaluation'].includes(page)) return <>{heading(page, 'Programme overview from this demo session.')}<div className={panel}>{row('Catalogue courses', `${catalogue.length} available courses`, canVisitPage('Course Management') && <button className={link} onClick={() => go('Course Management')}>Manage courses</button>, 'book')}{row('Learning progress', `${overall}% across ${enrolled.length} enrolments`, canVisitPage('My Learning') && <button className={link} onClick={() => go('My Learning')}>View learning</button>, 'chart')}{row('Assessment activity', `${Object.keys(submissions).length} submitted · ${pending.length} pending`, canVisitPage('Assessment Management') && <button className={link} onClick={() => go('Assessment Management')}>View assessments</button>, 'clipboard')}</div></>
     if (page === 'Assessment Management') return <>{heading(page, 'Review assessment submissions made in this demo session.')}<div className={panel}>{assessmentSeed.map((item, index) => row(item.title, item.id in submissions ? `Submitted by ${name}` : 'No submission yet', item.id in submissions && <button className={link} onClick={() => setModal({ kind: 'assessment', index })}>Review submission</button>, 'clipboard'))}</div></>
-    if (page === 'Member Management' || page === 'User and Roles') return <>{heading(page, 'Manage accounts and role assignments available to your permissions.')}<div className={panel}>{row(name, `${email} · ${roleLabel}`, <button className={link} onClick={() => go('My Profile')}>View profile</button>, 'user')}</div></>
+    if (page === 'User and Roles') return <>{heading(page, 'Assign client roles and control account access.')}<RoleManagement /></>
+    if (page === 'Member Management') return <>{heading(page, 'Review learner account information available to your permissions.')}<div className={panel}>{row(name, `${email} · ${roleLabel}`, <button className={link} onClick={() => go('My Profile')}>View profile</button>, 'user')}</div></>
     if (page === 'Settings') return <>{heading(page, 'Review your assigned workspace access.')}<div className={`${panel} max-w-lg p-5`}><p className="font-bold">Assigned roles</p><p className={`mt-2 text-sm ${muted}`}>{roleLabel}</p><p className="mt-4 font-bold">Granted permissions</p><ul className={`mt-2 list-inside list-disc text-sm ${muted}`}>{access.permissions.map(permission => <li key={permission}>{permission}</li>)}</ul></div></>
     return <>{heading(page, 'Capture curriculum ideas and review notes in this demo.', <button className={button} onClick={() => setModal({ kind: 'note' })}>Add curriculum note</button>)}{staffNotes[page]?.length ? <div className={panel}>{staffNotes[page].map((note, index) => row(note, `Draft note ${index + 1}`, null))}</div> : empty('No curriculum notes yet.')}</>
   }

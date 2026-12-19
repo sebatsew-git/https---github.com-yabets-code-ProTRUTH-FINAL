@@ -8,6 +8,10 @@
     "start": "npm run start --prefix backend"
   },
   "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
     "concurrently": "^9.1.2"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0"
   }
 }

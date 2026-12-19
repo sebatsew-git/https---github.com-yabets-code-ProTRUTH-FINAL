@@ -1,9 +1,5 @@
-// @ts-ignore bcrypt's package or type declarations may be provided by the runtime environment.
-import bcrypt from 'bcrypt';
-
-const passwordHash = await bcrypt.hash('YourChosenPassword123!', 10);
-
 import 'dotenv/config'
+import bcrypt from 'bcryptjs'
 import {
   AssessmentQuestionType,
   AssessmentType,
@@ -26,6 +22,12 @@ import {
 import { prisma } from '../src/config/db.js'
 
 async function main() {
+  const seedPassword = process.env.SEED_PASSWORD
+  if (!seedPassword) {
+    throw new Error('Set SEED_PASSWORD in the environment before running the seed.')
+  }
+  const passwordHash = await bcrypt.hash(seedPassword, 10)
+
   const roles = [
     { name: RoleName.MEMBER, description: 'Study, discuss, complete assessments, and use resources.' },
     { name: RoleName.TRAINING_COORDINATOR, description: 'Coordinate programme, staff, schedules, and delivery.' },
@@ -123,10 +125,11 @@ async function main() {
   for (const userSeed of userSeeds) {
     const user = await prisma.user.upsert({
       where: { email: userSeed.email },
-      update: {},
+      update: { passwordHash },
       create: {
         name: userSeed.name,
         email: userSeed.email,
+        passwordHash,
         status: UserStatus.ACTIVE,
       },
     })

@@ -1,8 +1,8 @@
-import 'dotenv/config'
-import path from 'path'
+import path from 'node:path'
 import express from 'express'
 import cookieParser from 'cookie-parser'
 import cors from 'cors'
+import type { ErrorRequestHandler } from 'express'
 import { initializeDatabase } from './config/db.js'
 import { authRouter } from './routes/auth.js'
 import { adminsRouter } from './routes/admins.js'
@@ -30,14 +30,18 @@ app.get('/api/health', (request, response) => {
   response.json({ ok: true })
 })
 
-app.use((error, request, response, next) => {
+const errorHandler: ErrorRequestHandler = (error, request, response, next) => {
   if (response.headersSent) return next(error)
   console.error(error)
   response.status(500).json({ error: 'An unexpected server error occurred.' })
-})
+}
+app.use(errorHandler)
 
 initializeDatabase()
-  .catch(error => console.error('Database initialization failed:', error.message))
+  .catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error)
+    console.error('Database initialization failed:', message)
+  })
   .finally(() => {
     app.listen(port, '0.0.0.0', () => {
       console.log(`Pro TRUTH LMS API listening on http://0.0.0.0:${port}`)

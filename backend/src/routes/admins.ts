@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import type { Request, Response } from 'express'
 import bcrypt from 'bcryptjs'
 import { Admin } from '../models/Admin.js'
 import { requireAuth } from '../middleware/auth.js'
@@ -6,12 +7,12 @@ import { requireAuth } from '../middleware/auth.js'
 export const adminsRouter = Router()
 adminsRouter.use(requireAuth)
 
-adminsRouter.get('/', async (request, response) => {
+adminsRouter.get('/', async (request: Request, response: Response) => {
   const { rows } = await Admin.list()
   response.json({ docs: rows })
 })
 
-adminsRouter.post('/', async (request, response) => {
+adminsRouter.post('/', async (request: Request, response: Response) => {
   const email = String(request.body.email || '').trim().toLowerCase()
   const password = String(request.body.password || '')
   if (!email || password.length < 8) {
@@ -22,7 +23,7 @@ adminsRouter.post('/', async (request, response) => {
   response.status(201).json({ doc: rows[0] })
 })
 
-adminsRouter.delete('/:id', async (request, response) => {
+adminsRouter.delete('/:id', async (request: Request<{ id: string }>, response: Response) => {
   await Admin.remove(request.params.id)
   response.json({ ok: true })
 })

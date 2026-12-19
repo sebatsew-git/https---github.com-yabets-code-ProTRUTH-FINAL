@@ -1,0 +1,555 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("admins")
+}
+
+model Folder {
+  id        Int      @id @default(autoincrement())
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  media     Media[]
+
+  @@map("folders")
+}
+
+model Tag {
+  id        Int         @id @default(autoincrement())
+  name      String
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  mediaTags MediaTag[]
+
+  @@map("tags")
+}
+
+model Media {
+  id        Int        @id @default(autoincrement())
+  alt       String
+  filename  String
+  mimeType  String?    @map("mime_type")
+  size      Int?
+  folderId  Int?       @map("folder_id")
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  folder    Folder?    @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  mediaTags MediaTag[]
+
+  @@map("media")
+}
+
+model MediaTag {
+  mediaId Int    @map("media_id")
+  tagId   Int    @map("tag_id")
+  media   Media  @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  tag     Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([mediaId, tagId])
+  @@map("media_tags")
+}
+
+enum RoleName {
+  MEMBER
+  TRAINING_COORDINATOR
+  CURRICULUM_DESIGNER
+  FACILITATOR
+  ASSESSMENT_OFFICER
+  ADMINISTRATOR
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum CourseLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ContentType {
+  TEXT
+  VIDEO
+  PDF
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  WITHDRAWN
+}
+
+enum ProgressStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum ResourceType {
+  PDF
+  VIDEO
+  ARTICLE
+  LINK
+}
+
+enum ResourceVisibility {
+  PUBLIC
+  ENROLLED
+  PRIVATE
+}
+
+enum DiscussionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum QuestionStatus {
+  NEW
+  RESEARCH_REQUIRED
+  ANSWERED
+}
+
+enum AssessmentType {
+  QUIZ
+  ASSIGNMENT
+  EXAM
+}
+
+enum AssessmentQuestionType {
+  SHORT_ANSWER
+  MULTIPLE_CHOICE
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  GRADED
+}
+
+enum EventType {
+  LIVE_SESSION
+  WORKSHOP
+  WEBINAR
+}
+
+enum AttendanceStatus {
+  REGISTERED
+  ATTENDED
+  ABSENT
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+}
+
+model Role {
+  id          Int              @id @default(autoincrement())
+  name        RoleName         @unique
+  description String
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id    Int              @id @default(autoincrement())
+  name  String           @unique
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       Int        @map("role_id")
+  permissionId Int        @map("permission_id")
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id              Int                   @id @default(autoincrement())
+  name            String
+  email           String                @unique
+  passwordHash    String?               @map("password_hash")
+  status          UserStatus            @default(ACTIVE)
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  roles           UserRole[]
+  createdCourses  Course[]              @relation("CourseCreator")
+  enrollments     Enrollment[]
+  lessonProgress  LessonProgress[]
+  discussions     Discussion[]          @relation("DiscussionAuthor")
+  discussionReplies DiscussionReply[]   @relation("DiscussionReplyAuthor")
+  ownedQuestions  QuestionBankItem[]    @relation("QuestionOwner")
+  assessmentAttempts AssessmentAttempt[]
+  grades          Grade[]               @relation("GradeMarker")
+  ownedEvents     Event[]               @relation("EventOwner")
+  attendance      Attendance[]
+  actionItems     ActionItem[]          @relation("ActionItemOwner")
+  notifications   Notification[]
+
+  @@map("users")
+}
+
+model UserRole {
+  userId Int  @map("user_id")
+  roleId Int  @map("role_id")
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model Category {
+  id               Int                @id @default(autoincrement())
+  name             String
+  slug             String             @unique
+  courses          Course[]
+  resources        Resource[]
+  questionBankItems QuestionBankItem[]
+
+  @@map("categories")
+}
+
+model Course {
+  id           Int             @id @default(autoincrement())
+  title        String
+  slug         String          @unique
+  description  String
+  categoryId   Int             @map("category_id")
+  level        CourseLevel
+  duration     String
+  status       CourseStatus    @default(DRAFT)
+  version      Int             @default(1)
+  createdById  Int             @map("created_by_id")
+  publishedAt  DateTime?       @map("published_at") @db.Timestamptz(6)
+  category     Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  creator      User            @relation("CourseCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  outcomes     CourseOutcome[]
+  modules      Module[]
+  enrollments  Enrollment[]
+  discussions  Discussion[]    @relation("CourseDiscussions")
+  assessments  Assessment[]
+  questionItems QuestionBankItem[] @relation("RelatedCourseQuestions")
+  events       Event[]
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("courses")
+}
+
+model CourseOutcome {
+  id          Int    @id @default(autoincrement())
+  courseId    Int    @map("course_id")
+  outcomeText String @map("outcome_text")
+  sequence    Int
+  course      Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, sequence])
+  @@map("course_outcomes")
+}
+
+model Module {
+  id          Int      @id @default(autoincrement())
+  courseId    Int      @map("course_id")
+  title       String
+  description String?
+  sequence    Int
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons     Lesson[]
+
+  @@unique([courseId, sequence])
+  @@map("modules")
+}
+
+model Lesson {
+  id          Int              @id @default(autoincrement())
+  moduleId    Int              @map("module_id")
+  title       String
+  contentType ContentType      @map("content_type")
+  content     String
+  duration    Int
+  sequence    Int
+  publishedAt DateTime?        @map("published_at") @db.Timestamptz(6)
+  module      Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  progress    LessonProgress[]
+
+  @@unique([moduleId, sequence])
+  @@map("lessons")
+}
+
+model Enrollment {
+  id         Int              @id @default(autoincrement())
+  userId     Int              @map("user_id")
+  courseId   Int              @map("course_id")
+  status     EnrollmentStatus @default(ACTIVE)
+  enrolledAt DateTime         @default(now()) @map("enrolled_at") @db.Timestamptz(6)
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course     Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+  @@map("enrollments")
+}
+
+model LessonProgress {
+  id          Int            @id @default(autoincrement())
+  userId      Int            @map("user_id")
+  lessonId    Int            @map("lesson_id")
+  status      ProgressStatus @default(NOT_STARTED)
+  completedAt DateTime?      @map("completed_at") @db.Timestamptz(6)
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson      Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@map("lesson_progress")
+}
+
+model Resource {
+  id          Int               @id @default(autoincrement())
+  title       String
+  author      String?
+  type        ResourceType
+  categoryId  Int               @map("category_id")
+  year        Int?
+  storageKey  String?           @map("storage_key")
+  externalUrl String?           @map("external_url")
+  visibility  ResourceVisibility @default(ENROLLED)
+  category    Category          @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([title, categoryId])
+  @@map("resources")
+}
+
+model DiscussionCategory {
+  id           Int          @id @default(autoincrement())
+  name         String       @unique
+  description  String?
+  discussions  Discussion[]
+
+  @@map("discussion_categories")
+}
+
+model Discussion {
+  id                Int               @id @default(autoincrement())
+  title             String
+  body              String
+  authorId          Int               @map("author_id")
+  categoryId        Int               @map("category_id")
+  courseId          Int?              @map("course_id")
+  moderationStatus  DiscussionStatus  @default(PENDING) @map("moderation_status")
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  author            User              @relation("DiscussionAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  category          DiscussionCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  course            Course?           @relation("CourseDiscussions", fields: [courseId], references: [id], onDelete: SetNull)
+  replies           DiscussionReply[]
+
+  @@map("discussions")
+}
+
+model DiscussionReply {
+  id           Int        @id @default(autoincrement())
+  discussionId Int        @map("discussion_id")
+  body         String
+  authorId     Int        @map("author_id")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  discussion   Discussion @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+  author       User       @relation("DiscussionReplyAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@map("discussion_replies")
+}
+
+model QuestionBankItem {
+  id              Int           @id @default(autoincrement())
+  title           String
+  body            String
+  categoryId      Int           @map("category_id")
+  status          QuestionStatus @default(NEW)
+  ownerId         Int           @map("owner_id")
+  resolution      String?
+  relatedCourseId Int?          @map("related_course_id")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  category        Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  owner           User          @relation("QuestionOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  relatedCourse   Course?       @relation("RelatedCourseQuestions", fields: [relatedCourseId], references: [id], onDelete: SetNull)
+
+  @@map("question_bank_items")
+}
+
+model Assessment {
+  id           Int                 @id @default(autoincrement())
+  title        String
+  courseId     Int                 @map("course_id")
+  type         AssessmentType
+  instructions String?
+  dueAt        DateTime?           @map("due_at") @db.Timestamptz(6)
+  course       Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  questions    AssessmentQuestion[]
+  attempts     AssessmentAttempt[]
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([courseId, title])
+  @@map("assessments")
+}
+
+model AssessmentQuestion {
+  id            Int                     @id @default(autoincrement())
+  assessmentId  Int                     @map("assessment_id")
+  prompt        String
+  type          AssessmentQuestionType
+  sequence      Int
+  points        Float
+  options       String[]                @default([])
+  correctAnswer String?                 @map("correct_answer")
+  assessment    Assessment              @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  answers       AssessmentAnswer[]
+
+  @@unique([assessmentId, sequence])
+  @@map("assessment_questions")
+}
+
+model AssessmentAttempt {
+  id           Int                @id @default(autoincrement())
+  assessmentId Int                @map("assessment_id")
+  userId       Int                @map("user_id")
+  status       AttemptStatus      @default(IN_PROGRESS)
+  submittedAt  DateTime?          @map("submitted_at") @db.Timestamptz(6)
+  assessment   Assessment         @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers      AssessmentAnswer[]
+  grade        Grade?
+
+  @@unique([assessmentId, userId])
+  @@map("assessment_attempts")
+}
+
+model AssessmentAnswer {
+  id         Int               @id @default(autoincrement())
+  attemptId  Int               @map("attempt_id")
+  questionId Int               @map("question_id")
+  response   String
+  attempt    AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question   AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@map("assessment_answers")
+}
+
+model Grade {
+  id         Int               @id @default(autoincrement())
+  attemptId  Int               @unique @map("attempt_id")
+  score      Float
+  maxScore   Float             @map("max_score")
+  markerId   Int               @map("marker_id")
+  feedback   String?
+  releasedAt DateTime?         @map("released_at") @db.Timestamptz(6)
+  attempt    AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  marker     User              @relation("GradeMarker", fields: [markerId], references: [id], onDelete: Restrict)
+
+  @@map("grades")
+}
+
+model Event {
+  id          Int          @id @default(autoincrement())
+  title       String
+  description String?
+  type        EventType
+  startsAt    DateTime     @map("starts_at") @db.Timestamptz(6)
+  endsAt      DateTime     @map("ends_at") @db.Timestamptz(6)
+  timeZone    String       @default("UTC") @map("time_zone")
+  meetingUrl  String?      @map("meeting_url")
+  courseId    Int?         @map("course_id")
+  ownerId     Int          @map("owner_id")
+  course      Course?      @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  owner       User         @relation("EventOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  attendance  Attendance[]
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([title, startsAt])
+  @@map("events")
+}
+
+model Attendance {
+  id        Int              @id @default(autoincrement())
+  eventId   Int              @map("event_id")
+  userId    Int              @map("user_id")
+  status    AttendanceStatus @default(REGISTERED)
+  event     Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+  @@map("attendance")
+}
+
+model TeamMeeting {
+  id          Int          @id @default(autoincrement())
+  title       String
+  scheduledAt DateTime     @map("scheduled_at") @db.Timestamptz(6)
+  minutes     String?
+  agendaItems AgendaItem[]
+  actionItems ActionItem[]
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([title, scheduledAt])
+  @@map("team_meetings")
+}
+
+model AgendaItem {
+  id        Int        @id @default(autoincrement())
+  meetingId Int        @map("meeting_id")
+  title     String
+  sequence  Int
+  meeting   TeamMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@unique([meetingId, sequence])
+  @@map("agenda_items")
+}
+
+model ActionItem {
+  id          Int         @id @default(autoincrement())
+  meetingId   Int         @map("meeting_id")
+  description String
+  ownerId     Int         @map("owner_id")
+  dueDate     DateTime?   @map("due_date") @db.Date
+  meeting     TeamMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  owner       User        @relation("ActionItemOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@unique([meetingId, description])
+  @@map("action_items")
+}
+
+model Notification {
+  id        Int                 @id @default(autoincrement())
+  userId    Int                 @map("user_id")
+  title     String
+  message   String
+  read      Boolean             @default(false)
+  channel   NotificationChannel @default(IN_APP)
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, title, message])
+  @@map("notifications")
+}

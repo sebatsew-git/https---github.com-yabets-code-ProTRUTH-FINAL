@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 
@@ -10,7 +11,7 @@ export default function Login() {
     <main className="mx-auto flex min-h-screen max-w-md items-center px-4">
       <form
         className="grid w-full gap-4 rounded-2xl border border-[#dce1e9] bg-white p-6 shadow"
-        onSubmit={async event => {
+        onSubmit={async (event: FormEvent<HTMLFormElement>) => {
           event.preventDefault()
           setError('')
           try {
@@ -22,8 +23,8 @@ export default function Login() {
               }),
             })
             navigate('/admin')
-          } catch (requestError) {
-            setError(requestError.message)
+          } catch (requestError: unknown) {
+            setError(requestError instanceof Error ? requestError.message : 'Sign in failed.')
           }
         }}
       >

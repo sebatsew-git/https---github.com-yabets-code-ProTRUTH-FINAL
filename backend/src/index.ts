@@ -2,6 +2,7 @@ import path from 'node:path'
 import express from 'express'
 import cookieParser from 'cookie-parser'
 import cors from 'cors'
+import multer from 'multer'
 import type { ErrorRequestHandler } from 'express'
 import { initializeDatabase } from './config/db.js'
 import { authRouter } from './routes/auth.js'
@@ -10,6 +11,8 @@ import { foldersRouter } from './routes/folders.js'
 import { mediaRouter } from './routes/media.js'
 import { tagsRouter } from './routes/tags.js'
 import { studyAssistantRouter } from './routes/study-assistant.js'
+import { uploadsRouter } from './routes/uploads.js'
+import { FileStorageError } from './services/storage.service.js'
 
 const app = express()
 const port = Number(process.env.PORT || 4000)
@@ -25,6 +28,7 @@ app.use('/api/folders', foldersRouter)
 app.use('/api/media', mediaRouter)
 app.use('/api/tags', tagsRouter)
 app.use('/api/study-assistant', studyAssistantRouter)
+app.use('/api/uploads', uploadsRouter)
 
 app.get('/api/health', (request, response) => {
   response.json({ ok: true })
@@ -32,6 +36,19 @@ app.get('/api/health', (request, response) => {
 
 const errorHandler: ErrorRequestHandler = (error, request, response, next) => {
   if (response.headersSent) return next(error)
+  if (error instanceof multer.MulterError) {
+    const uploadLimit = request.originalUrl.startsWith('/api/uploads') ? '5 MB' : '10 MB'
+    const message = error.code === 'LIMIT_FILE_SIZE'
+      ? `The file must be no larger than ${uploadLimit}.`
+      : error.code === 'LIMIT_UNEXPECTED_FILE'
+        ? 'Use the file field to upload one file.'
+        : 'The upload request is invalid.'
+    return response.status(400).json({ error: message })
+  }
+  if (error instanceof FileStorageError) {
+    console.error(error)
+    return response.status(503).json({ error: error.publicMessage })
+  }
   console.error(error)
   response.status(500).json({ error: 'An unexpected server error occurred.' })
 }

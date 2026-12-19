@@ -52,7 +52,7 @@ async function main() {
     'progress:read', 'progress:update',
     'discussion:read', 'discussion:create', 'discussion:moderate',
     'question:read', 'question:create', 'question:update', 'question:assign',
-    'assessment:read', 'assessment:create', 'assessment:grade',
+    'assessment:read', 'assessment:create', 'assessment:submit', 'assessment:grade',
     'resource:read', 'resource:create', 'resource:upload',
     'event:read', 'event:create', 'event:update', 'event:attendance',
     'curriculum:read', 'curriculum:create', 'curriculum:review', 'curriculum:approve',
@@ -71,7 +71,7 @@ async function main() {
   const rolePermissions: Record<RoleName, string[]> = {
     [RoleName.MEMBER]: [
       'course:read', 'discussion:read', 'discussion:create', 'question:read', 'question:create',
-      'assessment:read', 'resource:read', 'event:read', 'progress:read', 'progress:update',
+      'assessment:read', 'assessment:submit', 'resource:read', 'event:read', 'progress:read', 'progress:update',
     ],
     [RoleName.TRAINING_COORDINATOR]: [
       'course:read', 'enrollment:create', 'enrollment:read', 'event:create', 'event:update',
@@ -80,10 +80,11 @@ async function main() {
     [RoleName.CURRICULUM_DESIGNER]: [
       'course:read', 'course:create', 'course:update', 'module:create', 'lesson:create',
       'lesson:update', 'curriculum:read', 'curriculum:create', 'curriculum:review',
+      'resource:read', 'resource:upload',
     ],
     [RoleName.FACILITATOR]: [
       'course:read', 'discussion:read', 'discussion:moderate', 'assessment:read',
-      'assessment:grade', 'progress:read', 'report:read', 'event:read',
+      'assessment:grade', 'progress:read', 'report:read', 'event:read', 'resource:read', 'resource:upload',
     ],
     [RoleName.ASSESSMENT_OFFICER]: [
       'assessment:read', 'assessment:create', 'assessment:grade', 'question:read',

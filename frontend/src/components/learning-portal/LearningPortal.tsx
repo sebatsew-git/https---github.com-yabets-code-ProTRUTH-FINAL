@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { api } from '../../api/client'
 import StudyAssistant from './StudyAssistant.tsx'
+import FileUploadCenter from '../FileUploadCenter.tsx'
 
 const paths = {
   logo: 'M4 5c4-1 6 0 8 2 2-2 4-3 8-2v13c-4-1-6 0-8 2-2-2-4-3-8-2ZM12 7v13M7 9l2 1m-2 3 2 1m6-4 2-1m-2 5 2-1',
@@ -28,11 +31,47 @@ const courses = [
   { id: 'dialogue', title: 'Faith in Public Dialogue', category: 'APOLOGETICS', level: 'Intermediate', total: 5, instructor: 'Daniel Mensah', theme: 'blue', summary: 'Practise discussing matters of faith in a diverse public square with humility and clarity.', lessons: ['Dialogue and debate', 'Finding shared ground', 'Asking better questions', 'Disagreeing well', 'Public dialogue workshop'] },
 ]
 type Course = typeof courses[number]
-const nav: { title: string; icon: Glyph }[] = [
-  { title: 'Dashboard', icon: 'home' }, { title: 'My Learning', icon: 'book' }, { title: 'Course Catalogue', icon: 'grid' }, { title: 'Discussions', icon: 'chat' }, { title: 'Question Bank', icon: 'help' }, { title: 'Assessments', icon: 'clipboard' }, { title: 'Resource Library', icon: 'folder' }, { title: 'Calendar', icon: 'calendar' },
+type LearnerAccess = {
+  user: { id: number; name: string; email: string }
+  roles: string[]
+  permissions: string[]
+}
+type NavigationItem = { title: string; icon: Glyph; permission: string; alternatives?: string[] }
+const nav: NavigationItem[] = [
+  { title: 'Dashboard', icon: 'home', permission: 'progress:read' },
+  { title: 'My Learning', icon: 'book', permission: 'progress:read' },
+  { title: 'Course Catalogue', icon: 'grid', permission: 'course:read' },
+  { title: 'Discussions', icon: 'chat', permission: 'discussion:read' },
+  { title: 'Question Bank', icon: 'help', permission: 'question:read' },
+  { title: 'Assessments', icon: 'clipboard', permission: 'assessment:read' },
+  { title: 'Resource Library', icon: 'folder', permission: 'resource:read' },
+  { title: 'Calendar', icon: 'calendar', permission: 'event:read', alternatives: ['event:create', 'event:update'] },
 ]
-const staffNav = ['Training Dashboard', 'Curriculum Management', 'Course Management', 'Member Management', 'Assessment Management', 'Training Evaluation', 'Team Meetings', 'Reports and Analytics']
-const roles = ['Member', 'Training Coordinator', 'Curriculum Designer', 'Facilitator', 'Assessment Officer', 'Administrator']
+const staffNav: NavigationItem[] = [
+  { title: 'Training Dashboard', icon: 'chart', permission: 'report:read' },
+  { title: 'Curriculum Management', icon: 'book', permission: 'curriculum:read' },
+  { title: 'Course Management', icon: 'grid', permission: 'course:update' },
+  { title: 'Member Management', icon: 'user', permission: 'user:read' },
+  { title: 'Assessment Management', icon: 'clipboard', permission: 'assessment:grade' },
+  { title: 'Training Evaluation', icon: 'award', permission: 'report:read' },
+  { title: 'Team Meetings', icon: 'calendar', permission: 'meeting:read', alternatives: ['meeting:create'] },
+  { title: 'Reports and Analytics', icon: 'chart', permission: 'report:read' },
+]
+const adminNav: NavigationItem[] = [
+  { title: 'User and Roles', icon: 'shield', permission: 'role:manage' },
+  { title: 'Settings', icon: 'grid', permission: 'settings:manage' },
+]
+const filesNav: NavigationItem[] = [
+  { title: 'Files & Uploads', icon: 'folder', permission: 'assessment:submit', alternatives: ['resource:upload', 'resource:read', 'assessment:grade'] },
+]
+const pagePermissions: Record<string, string> = {
+  Dashboard: 'progress:read',
+  'My Learning': 'progress:read',
+  'Course Details': 'course:read',
+}
+const elevatedPagePermissions: Record<string, string[]> = {
+  'Course Management': ['course:create', 'course:update'],
+}
 const assessmentSeed = [
   { id: 'reason', title: 'Faith and Reason Quiz', course: courses[0].title, type: 'Quiz', days: 2, prompt: 'Which response best opens a thoughtful conversation with someone who disagrees?' },
   { id: 'reflection', title: 'Theology Reflection Essay', course: courses[1].title, type: 'Assignment', days: 6, prompt: 'In your own words, explain why the study of theology matters for everyday Christian life.' },
@@ -77,15 +116,38 @@ function Dialog({ title, children, close }: { title: string; children: ReactNode
   </dialog>
 }
 
-export default function LearningPortal({ initialTime }: { initialTime: number }) {
+export default function LearningPortal({ initialTime, access }: { initialTime: number; access: LearnerAccess }) {
+  const navigate = useNavigate()
+  const hasPermission = (permission: string) => access.permissions.includes(permission)
+  const canAccessItem = (item: NavigationItem) =>
+    hasPermission(item.permission) || Boolean(item.alternatives?.some(hasPermission))
+  const canVisitPage = (title: string) => {
+    const alternatives = elevatedPagePermissions[title]
+    if (alternatives) return alternatives.some(hasPermission)
+    const required = pagePermissions[title]
+    if (required) return hasPermission(required)
+    if (title === 'My Profile' || title === 'Notifications') return true
+    const item = [...nav, ...staffNav, ...adminNav, ...filesNav].find(({ title: itemTitle }) => itemTitle === title)
+    return Boolean(item && canAccessItem(item))
+  }
+  const availablePages = [...nav, ...staffNav, ...adminNav, ...filesNav].filter(canAccessItem)
+  const initialPage = canVisitPage('Dashboard')
+    ? 'Dashboard'
+    : canVisitPage('Training Dashboard')
+      ? 'Training Dashboard'
+      : canVisitPage('User and Roles')
+        ? 'User and Roles'
+        : availablePages[0]?.title ?? 'Notifications'
+  const roleLabel = access.roles
+    .map((role) => role.split('_').map((word) => word[0] + word.slice(1).toLowerCase()).join(' '))
+    .join(', ')
   const [today, setToday] = useState(initialTime)
   useEffect(() => { setToday(Date.now()) }, [])
   const atDay = (days: number) => { const date = new Date(today); date.setUTCDate(date.getUTCDate() + days); return date }
-  const [page, setPage] = useState('Dashboard')
-  const [role, setRole] = useState('Member')
+  const [page, setPage] = useState(initialPage)
   const [mobile, setMobile] = useState(false)
-  const [name, setName] = useState('Alex Morgan')
-  const [email, setEmail] = useState('alex.morgan@example.com')
+  const [name, setName] = useState(access.user.name)
+  const [email, setEmail] = useState(access.user.email)
   const [completed, setCompleted] = useState<Record<string, number[]>>({ foundations: [0, 1, 2, 3, 4], theology: [0, 1, 2, 3], scripture: [0, 1, 2, 3, 4, 5] })
   const [catalogue, setCatalogue] = useState(courses)
   const [courseId, setCourseId] = useState('foundations')
@@ -102,7 +164,25 @@ export default function LearningPortal({ initialTime }: { initialTime: number })
   const events = [{ title: 'Live Study: Responding with Grace', date: atDay(4), type: 'Live session' }, ...customEvents]
   const [staffNotes, setStaffNotes] = useState<Record<string, string[]>>({})
   const close = () => setModal(null)
-  const go = (next: string) => { setPage(next); setSearch(''); setFilter('All'); setMobile(false); window.scrollTo(0, 0) }
+  const go = (next: string) => {
+    if (!canVisitPage(next)) {
+      notify('Your assigned role does not allow access to that area.')
+      return
+    }
+    setPage(next)
+    setSearch('')
+    setFilter('All')
+    setMobile(false)
+    window.scrollTo(0, 0)
+  }
+  const logout = async () => {
+    try {
+      await api('/auth/learner/logout', { method: 'POST' })
+      navigate('/', { replace: true })
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Could not sign out.')
+    }
+  }
   const course = catalogue.find(item => item.id === courseId) ?? catalogue[0]
   const enrolled = catalogue.filter(item => item.id in completed)
   const count = (item: Course) => completed[item.id]?.length ?? 0
@@ -112,11 +192,14 @@ export default function LearningPortal({ initialTime }: { initialTime: number })
   const pending = assessmentSeed.filter(item => !(item.id in submissions))
   const nextCourse = enrolled.find(item => percent(item) < 100) ?? enrolled[0]
   const initials = name.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
-  const notices = ['Welcome to the Pro TRUTH learning portal.', `Reminder: ${assessmentSeed[0].title} is due ${dateText(atDay(2))}.`]
+  const notices = [
+    'Welcome to the Pro TRUTH learning portal.',
+    ...(hasPermission('assessment:read') ? [`Reminder: ${assessmentSeed[0].title} is due ${dateText(atDay(2))}.`] : []),
+  ]
   useEffect(() => { if (!notice) return; const timeout = window.setTimeout(() => notify(''), 4000); return () => window.clearTimeout(timeout) }, [notice])
   function openCourse(item: Course) {
     setCourseId(item.id)
-    const next = item.lessons.findIndex((_, i) => !completed[item.id]?.includes(i))
+    const next = hasPermission('progress:read') ? item.lessons.findIndex((_, i) => !completed[item.id]?.includes(i)) : 0
     setLesson(Math.max(0, next))
     go('Course Details')
   }
@@ -126,7 +209,7 @@ export default function LearningPortal({ initialTime }: { initialTime: number })
   }
   function submit(event: FormEvent<HTMLFormElement>, action: (data: FormData) => void) { event.preventDefault(); action(new FormData(event.currentTarget)); close() }
   function courseCard(item: Course) {
-    const inLearning = item.id in completed
+    const inLearning = hasPermission('progress:read') && item.id in completed
     return <article key={item.id} className={`${panel} min-w-0 overflow-hidden`}>
       <div className={`relative h-28 overflow-hidden ${item.theme === 'gold' ? 'bg-[#24314a]' : item.theme === 'green' ? 'bg-[#293e37]' : 'bg-[#1f3a58]'}`}>
         <div className="absolute inset-0 opacity-[.85]"><Artwork theme={item.theme} /></div>
@@ -163,32 +246,35 @@ export default function LearningPortal({ initialTime }: { initialTime: number })
       <div className="relative isolate mb-5 overflow-hidden rounded-2xl bg-[#14253f] px-6 py-7 text-white sm:px-8 sm:py-8">
         <div className="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden w-[54%] sm:block"><Artwork hero theme="gold" /><div className="absolute inset-0 bg-linear-to-r from-[#14253f] via-transparent to-transparent" /></div>
         <div className="max-w-[510px]">
-          <p className="mb-2 flex items-center gap-2 text-xs font-bold tracking-[.18em] text-[#edcd8d]"><span className="h-px w-5 bg-[#edcd8d]" /> MEMBER PORTAL</p>
+          <p className="mb-2 flex items-center gap-2 text-xs font-bold tracking-[.18em] text-[#edcd8d]"><span className="h-px w-5 bg-[#edcd8d]" /> AUTHORIZED WORKSPACE</p>
           <h1 className="font-display text-[clamp(2rem,4vw,3rem)] leading-[1.13] tracking-[-.035em]">Welcome back, {name.split(' ')[0]}.</h1>
           <p className="mt-2.5 max-w-[390px] text-sm leading-6 text-[#e0e7f0] sm:text-[15px]">Deepen your understanding. Strengthen your faith.<br className="hidden sm:block" /> Continue your journey in apologetics and theology.</p>
           <button onClick={() => nextCourse ? openCourse(nextCourse) : go('Course Catalogue')} className="mt-5 inline-flex min-h-11 items-center gap-2.5 rounded-lg bg-[#ecc780] px-4 text-sm font-bold text-[#18243a] hover:bg-[#f6daa0]">{nextCourse ? 'Continue Learning' : 'Browse Courses'} <Icon name="arrow" size={18} /></button>
         </div>
       </div>
       <div className="mb-6 grid grid-cols-1 gap-3 min-[440px]:grid-cols-2 xl:grid-cols-4">
-        {stats.map(stat => <button key={stat.label} onClick={() => { go(stat.target); if (stat.label === 'Completed Courses') setFilter('Completed') }} className={`${panel} flex min-h-[114px] items-start gap-3 p-4 text-left hover:border-[#9eacc0]`}><span className={`grid size-10 shrink-0 place-items-center rounded-lg ${stat.color}`}><Icon name={stat.icon} size={19} /></span><span><span className={`block text-sm font-semibold ${muted}`}>{stat.label}</span><strong className="block text-[27px] leading-8 tracking-tight">{stat.value}</strong><span className={`block text-sm ${muted}`}>{stat.detail}</span></span></button>)}
+        {stats.filter(stat => canVisitPage(stat.target)).map(stat => <button key={stat.label} onClick={() => { go(stat.target); if (stat.label === 'Completed Courses') setFilter('Completed') }} className={`${panel} flex min-h-[114px] items-start gap-3 p-4 text-left hover:border-[#9eacc0]`}><span className={`grid size-10 shrink-0 place-items-center rounded-lg ${stat.color}`}><Icon name={stat.icon} size={19} /></span><span><span className={`block text-sm font-semibold ${muted}`}>{stat.label}</span><strong className="block text-[27px] leading-8 tracking-tight">{stat.value}</strong><span className={`block text-sm ${muted}`}>{stat.detail}</span></span></button>)}
       </div>
       <div className="grid gap-6 2xl:gap-7 lg:grid-cols-[minmax(0,2fr)_minmax(270px,1fr)]">
-        <section>
+        {canVisitPage('My Learning') && <section>
           {section('Continue Learning', 'Pick up where you left off.', <button className={link} onClick={() => go('My Learning')}>My Learning <Icon name="arrow" size={16} /></button>)}
           <div className="grid gap-3 sm:grid-cols-2">{enrolled.filter(item => percent(item) < 100).slice(0, 2).map(courseCard)}</div>
           {enrolled.every(item => percent(item) === 100) && empty('No courses in progress. Explore the catalogue to find your next course.')}
-        </section>
-        <section>
+        </section>}
+        {canVisitPage('Calendar') && <section>
           {section('Upcoming', 'Stay on top of your schedule.', <button className={link} onClick={() => go('Calendar')}>Calendar <Icon name="arrow" size={16} /></button>)}
           <div className={`${panel} px-4`}>
-            {[...pending.map(item => ({ title: item.title, type: item.type, date: atDay(item.days), action: () => setModal({ kind: 'assessment', index: assessmentSeed.indexOf(item) }) })), ...events.map((item, index) => ({ ...item, action: () => setModal({ kind: 'eventDetail', index }) }))].sort((a, b) => +a.date - +b.date).slice(0, 3).map(item => <button key={item.title} onClick={item.action} className="flex min-h-[73px] w-full items-center gap-3 border-b border-[#e8ebf0] py-2 text-left last:border-0 hover:text-[#365e8b]"><span className="flex w-11 shrink-0 flex-col items-center rounded-lg bg-[#f0f3f8] py-1 text-[#314c70]"><span className="text-xs font-bold uppercase">{dateText(item.date, { month: 'short' })}</span><strong className="text-lg leading-5">{item.date.getDate()}</strong></span><span className="min-w-0 flex-1"><strong className="block text-sm leading-5">{item.title}</strong><span className={`block text-sm ${muted}`}>{item.type}</span></span><Icon name="chevron" size={15} /></button>)}
+            {[...(hasPermission('assessment:read') ? pending.map(item => ({ title: item.title, type: item.type, date: atDay(item.days), action: () => setModal({ kind: 'assessment', index: assessmentSeed.indexOf(item) }) })) : []), ...(hasPermission('event:read') ? events.map((item, index) => ({ ...item, action: () => setModal({ kind: 'eventDetail', index }) })) : [])].sort((a, b) => +a.date - +b.date).slice(0, 3).map(item => <button key={item.title} onClick={item.action} className="flex min-h-[73px] w-full items-center gap-3 border-b border-[#e8ebf0] py-2 text-left last:border-0 hover:text-[#365e8b]"><span className="flex w-11 shrink-0 flex-col items-center rounded-lg bg-[#f0f3f8] py-1 text-[#314c70]"><span className="text-xs font-bold uppercase">{dateText(item.date, { month: 'short' })}</span><strong className="text-lg leading-5">{item.date.getDate()}</strong></span><span className="min-w-0 flex-1"><strong className="block text-sm leading-5">{item.title}</strong><span className={`block text-sm ${muted}`}>{item.type}</span></span><Icon name="chevron" size={15} /></button>)}
           </div>
-        </section>
+        </section>}
       </div>
-      <section className="mt-6">{section('Recent Discussions', 'Continue the conversation with your learning community.', <button className={link} onClick={() => go('Discussions')}>View Discussions <Icon name="arrow" size={16} /></button>)}<div className={panel}>{discussions.slice(0, 2).map((item, index) => row(item.title, `${item.author} · ${item.replies.length} replies`, <button className={link} onClick={() => setModal({ kind: 'thread', index })}>Open <Icon name="chevron" size={16} /></button>, 'chat'))}</div></section>
+      {canVisitPage('Discussions') && <section className="mt-6">{section('Recent Discussions', 'Continue the conversation with your learning community.', <button className={link} onClick={() => go('Discussions')}>View Discussions <Icon name="arrow" size={16} /></button>)}<div className={panel}>{discussions.slice(0, 2).map((item, index) => row(item.title, `${item.author} · ${item.replies.length} replies`, <button className={link} onClick={() => setModal({ kind: 'thread', index })}>Open <Icon name="chevron" size={16} /></button>, 'chat'))}</div></section>}
     </>
   }
   function renderPage() {
+    if (!canVisitPage(page)) {
+      return <>{heading('Access restricted', 'Your account does not have permission to view this section.')}</>
+    }
     if (page === 'Dashboard') return dashboard()
     if (page === 'My Learning' || page === 'Course Catalogue') {
       const mine = page === 'My Learning'
@@ -197,42 +283,70 @@ export default function LearningPortal({ initialTime }: { initialTime: number })
       return <>{heading(page, mine ? 'Resume your courses or revisit completed learning.' : 'Explore courses in apologetics, theology and biblical studies.')}<div className="mb-5 flex flex-wrap gap-3">{searchBox('Search courses')}<label><span className="sr-only">Filter courses</span><select className={field} value={filter} onChange={event => setFilter(event.target.value)}>{filters.map(item => <option key={item}>{item}</option>)}</select></label></div>{items.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{items.map(courseCard)}</div> : empty('No courses match your filters.')}</>
     }
     if (page === 'Course Details') {
-      const inLearning = course.id in completed
-      return <>{heading(course.title, course.summary, <button className={lightButton} onClick={() => go(inLearning ? 'My Learning' : 'Course Catalogue')}>Back to courses</button>)}<div className="grid gap-4 lg:grid-cols-[minmax(230px,1fr)_minmax(0,2fr)]"><aside className={`${panel} p-4`}><h2 className="font-bold">Course outline</h2><p className={`my-2 text-sm ${muted}`}>{course.instructor} · {course.total} lessons</p>{inLearning && <Progress value={percent(course)} />}<ol className="mt-2">{course.lessons.map((title, index) => <li key={title}><button aria-current={lesson === index ? 'step' : undefined} className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm ${lesson === index ? 'bg-[#eaf0f7] font-bold' : 'hover:bg-[#f3f5f8]'}`} onClick={() => setLesson(index)}>{completed[course.id]?.includes(index) ? <Icon name="check" size={16} /> : <span className="w-4 shrink-0">{index + 1}.</span>}{title}</button></li>)}</ol></aside><article className={`${panel} p-5 sm:p-7`}><Pill>{course.category}</Pill><h2 className="mt-4 text-2xl font-bold">{inLearning ? course.lessons[lesson] : 'About this course'}</h2><p className={`mt-3 leading-7 ${muted}`}>{inLearning ? `In this lesson, you’ll consider ${course.lessons[lesson].toLowerCase()} through the lens of ${course.category.toLowerCase()}. As you work through the topic, note one principle you can explain to someone else and one question to bring to a discussion.` : course.summary}</p>{inLearning && <div className="mt-5 rounded-xl bg-[#f3f6fa] p-4"><h3 className="font-bold">Reflection activity</h3><p className={`mt-1 text-sm ${muted}`}>Write a short response in your notes: What did this topic clarify for you, and how might you apply it in a conversation or study group?</p></div>}<div className="mt-5 flex flex-wrap gap-2">{inLearning ? <><button className={button} disabled={completed[course.id].includes(lesson)} onClick={completeLesson}>{completed[course.id].includes(lesson) ? 'Completed' : 'Mark complete'} <Icon name="check" size={16} /></button>{lesson > 0 && <button className={lightButton} onClick={() => setLesson(lesson - 1)}>Previous lesson</button>}{lesson + 1 < course.total && <button className={lightButton} onClick={() => setLesson(lesson + 1)}>Next lesson <Icon name="arrow" size={16} /></button>}</> : <button className={button} onClick={() => { setCompleted({ ...completed, [course.id]: [] }); setLesson(0); notify('Course added to My Learning.') }}>Enrol in course</button>}</div></article></div></>
+      const inLearning = hasPermission('progress:read') && course.id in completed
+      return <>
+        {heading(course.title, course.summary, <button className={lightButton} onClick={() => go(inLearning ? 'My Learning' : 'Course Catalogue')}>Back to courses</button>)}
+        <div className="grid gap-4 lg:grid-cols-[minmax(230px,1fr)_minmax(0,2fr)]">
+          <aside className={`${panel} p-4`}>
+            <h2 className="font-bold">Course outline</h2>
+            <p className={`my-2 text-sm ${muted}`}>{course.instructor} · {course.total} lessons</p>
+            {inLearning && <Progress value={percent(course)} />}
+            <ol className="mt-2">{course.lessons.map((title, index) => <li key={title}><button aria-current={lesson === index ? 'step' : undefined} className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm ${lesson === index ? 'bg-[#eaf0f7] font-bold' : 'hover:bg-[#f3f5f8]'}`} onClick={() => setLesson(index)}>{completed[course.id]?.includes(index) ? <Icon name="check" size={16} /> : <span className="w-4 shrink-0">{index + 1}.</span>}{title}</button></li>)}</ol>
+          </aside>
+          <article className={`${panel} p-5 sm:p-7`}>
+            <Pill>{course.category}</Pill>
+            <h2 className="mt-4 text-2xl font-bold">{inLearning ? course.lessons[lesson] : 'About this course'}</h2>
+            <p className={`mt-3 leading-7 ${muted}`}>{inLearning ? `In this lesson, you’ll consider ${course.lessons[lesson].toLowerCase()} through the lens of ${course.category.toLowerCase()}. As you work through the topic, note one principle you can explain to someone else and one question to bring to a discussion.` : course.summary}</p>
+            {inLearning && <div className="mt-5 rounded-xl bg-[#f3f6fa] p-4"><h3 className="font-bold">Reflection activity</h3><p className={`mt-1 text-sm ${muted}`}>Write a short response in your notes: What did this topic clarify for you, and how might you apply it in a conversation or study group?</p></div>}
+            <div className="mt-5 flex flex-wrap gap-2">
+              {inLearning ? <>
+                <button className={button} disabled={completed[course.id].includes(lesson)} onClick={completeLesson}>{completed[course.id].includes(lesson) ? 'Completed' : 'Mark complete'} <Icon name="check" size={16} /></button>
+                {lesson > 0 && <button className={lightButton} onClick={() => setLesson(lesson - 1)}>Previous lesson</button>}
+                {lesson + 1 < course.total && <button className={lightButton} onClick={() => setLesson(lesson + 1)}>Next lesson <Icon name="arrow" size={16} /></button>}
+              </> : hasPermission('enrollment:create')
+                ? <button className={button} onClick={() => { setCompleted({ ...completed, [course.id]: [] }); setLesson(0); notify('Course added to My Learning.') }}>Enrol in course</button>
+                : <p className={`text-sm ${muted}`}>Your assigned role does not allow course enrollment.</p>}
+            </div>
+          </article>
+        </div>
+      </>
     }
-    if (page === 'Discussions') return <>{heading(page, 'Ask questions and share ideas with your learning community.', <button className={button} onClick={() => setModal({ kind: 'discussion' })}><Icon name="plus" size={18} /> New discussion</button>)}<div className={panel}>{discussions.map((item, index) => row(item.title, `${item.author} · ${item.replies.length} replies`, <button className={link} onClick={() => setModal({ kind: 'thread', index })}>Read discussion <Icon name="chevron" size={16} /></button>, 'chat'))}</div></>
+    if (page === 'Discussions') return <>{heading(page, 'Ask questions and share ideas with your learning community.', hasPermission('discussion:create') && <button className={button} onClick={() => setModal({ kind: 'discussion' })}><Icon name="plus" size={18} /> New discussion</button>)}<div className={panel}>{discussions.map((item, index) => row(item.title, `${item.author} · ${item.replies.length} replies`, <button className={link} onClick={() => setModal({ kind: 'thread', index })}>Read discussion <Icon name="chevron" size={16} /></button>, 'chat'))}</div></>
     if (page === 'Question Bank') {
       const statuses = ['Under review', 'Answered', 'Research required']
       const filtered = questions.filter(item => filter === 'All' || filter === item.status)
-      return <>{heading(page, 'Follow difficult questions as they are researched and answered.', <button className={button} onClick={() => setModal({ kind: 'question' })}>Add question</button>)}<label className="mb-4 block max-w-xs"><span className="sr-only">Filter by status</span><select className={field} value={filter} onChange={event => setFilter(event.target.value)}>{['All', ...statuses].map(status => <option key={status}>{status}</option>)}</select></label>{filtered.length ? <div className={panel}>{filtered.map(item => row(item.title, item.status, role === 'Member' ? <Pill>{item.status}</Pill> : <select aria-label={`Status for ${item.title}`} className={`${field} max-w-48`} value={item.status} onChange={event => setQuestions(questions.map(question => question === item ? { ...question, status: event.target.value } : question))}>{statuses.map(status => <option key={status}>{status}</option>)}</select>, 'help'))}</div> : empty('No questions with this status.')}</>
+      return <>{heading(page, 'Follow difficult questions as they are researched and answered.', hasPermission('question:create') && <button className={button} onClick={() => setModal({ kind: 'question' })}>Add question</button>)}<label className="mb-4 block max-w-xs"><span className="sr-only">Filter by status</span><select className={field} value={filter} onChange={event => setFilter(event.target.value)}>{['All', ...statuses].map(status => <option key={status}>{status}</option>)}</select></label>{filtered.length ? <div className={panel}>{filtered.map(item => row(item.title, item.status, hasPermission('question:update') ? <select aria-label={`Status for ${item.title}`} className={`${field} max-w-48`} value={item.status} onChange={event => setQuestions(questions.map(question => question === item ? { ...question, status: event.target.value } : question))}>{statuses.map(status => <option key={status}>{status}</option>)}</select> : <Pill>{item.status}</Pill>, 'help'))}</div> : empty('No questions with this status.')}</>
     }
-    if (page === 'Assessments') return <>{heading(page, 'View deadlines, complete assessments and review your submissions.')}<div className={panel}>{assessmentSeed.map((item, index) => row(item.title, `${item.course} · ${item.type} · Due ${dateText(atDay(item.days))}`, <button className={lightButton} onClick={() => setModal({ kind: 'assessment', index })}>{item.id in submissions ? 'View submission' : 'Start assessment'}</button>, 'clipboard'))}</div></>
+    if (page === 'Assessments') return <>{heading(page, 'View deadlines, complete assessments and review your submissions.')}<div className={panel}>{assessmentSeed.map((item, index) => row(item.title, `${item.course} · ${item.type} · Due ${dateText(atDay(item.days))}`, <button className={lightButton} onClick={() => setModal({ kind: 'assessment', index })}>{item.id in submissions ? 'View submission' : 'Start assessment'}</button>, 'clipboard'))}</div>{hasPermission('assessment:submit') && <section className="mt-6"><h2 className="mb-3 text-xl font-bold">Assignment files</h2><FileUploadCenter roles={access.roles} /></section>}</>
     if (page === 'Resource Library') {
       const items = resources.filter(item => matches(item.title, item.type, item.author))
       return <>{heading(page, 'Study guides and reference material for your courses.')}<div className="mb-4">{searchBox('Search resources')}</div>{items.length ? <div className={panel}>{items.map(item => row(item.title, `${item.author} · ${item.type}`, <button className={link} onClick={() => setModal({ kind: 'resource', index: resources.indexOf(item) })}>Preview <Icon name="arrow" size={16} /></button>, 'folder'))}</div> : empty('No resources match your search.')}</>
     }
     if (page === 'Calendar' || page === 'Team Meetings') {
       const team = page === 'Team Meetings'
-      const items = [...events.map((item, index) => ({ ...item, action: () => setModal({ kind: 'eventDetail', index }) })), ...(team ? [] : pending.map(item => ({ title: item.title, type: item.type, date: atDay(item.days), action: () => setModal({ kind: 'assessment', index: assessmentSeed.indexOf(item) }) })))].sort((a, b) => +a.date - +b.date)
-      return <>{heading(page, team ? 'Coordinate meetings, practices and reviews.' : 'Keep track of live sessions and assessment deadlines.', role !== 'Member' && <button className={button} onClick={() => setModal({ kind: 'event' })}>Add event</button>)}<div className={panel}>{items.map(item => row(item.title, `${dateText(item.date, { weekday: 'long', month: 'long', day: 'numeric' })} · ${item.type}`, <button className={link} onClick={item.action}>View details <Icon name="chevron" size={16} /></button>, 'calendar'))}</div></>
+      const canReadEvents = hasPermission(team ? 'meeting:read' : 'event:read')
+      const items = [...(canReadEvents ? events.map((item, index) => ({ ...item, action: () => setModal({ kind: 'eventDetail', index }) })) : []), ...(team || !hasPermission('assessment:read') ? [] : pending.map(item => ({ title: item.title, type: item.type, date: atDay(item.days), action: () => setModal({ kind: 'assessment', index: assessmentSeed.indexOf(item) }) })))].sort((a, b) => +a.date - +b.date)
+      const canAddEvent = hasPermission(team ? 'meeting:create' : 'event:create')
+      return <>{heading(page, team ? 'Coordinate meetings, practices and reviews.' : 'Keep track of live sessions and assessment deadlines.', canAddEvent && <button className={button} onClick={() => setModal({ kind: 'event' })}>Add event</button>)}<div className={panel}>{items.map(item => row(item.title, `${dateText(item.date, { weekday: 'long', month: 'long', day: 'numeric' })} · ${item.type}`, <button className={link} onClick={item.action}>View details <Icon name="chevron" size={16} /></button>, 'calendar'))}</div></>
     }
     if (page === 'Notifications') return <>{heading(page, 'Updates and reminders for your learning journey.', <button className={lightButton} onClick={() => setRead(notices.map((_, i) => i))}>Mark all as read</button>)}<div className={panel}>{notices.map((item, i) => row(item, read.includes(i) ? 'Read' : 'Unread', !read.includes(i) && <button className={link} onClick={() => setRead([...read, i])}>Mark as read</button>, 'bell'))}</div></>
-    if (page === 'My Profile') return <>{heading(page, 'Manage your demo profile and see your learning summary.')}<div className={`${panel} max-w-xl p-5`}><div className="flex items-center gap-3"><span className="grid size-12 place-items-center rounded-full bg-[#e9eef6] font-bold">{initials}</span><div><h2 className="text-xl font-bold">{name}</h2><p className={`text-sm ${muted}`}>{email} · {role} demo view</p></div></div><p className={`my-4 text-sm ${muted}`}>{enrolled.length} enrolled · {finished} completed · {overall}% overall progress</p><button className={button} onClick={() => setModal({ kind: 'profile' })}>Edit profile</button></div></>
-    if (page === 'Course Management') return <>{heading(page, 'Review the courses in the learning catalogue.', <button className={button} onClick={() => setModal({ kind: 'course' })}>Add demo course</button>)}<div className={panel}>{catalogue.map(item => row(item.title, `${item.category} · ${item.instructor}`, <button className={link} onClick={() => openCourse(item)}>View course</button>, 'book'))}</div></>
-    if (['Training Dashboard', 'Reports and Analytics', 'Training Evaluation'].includes(page)) return <>{heading(page, 'Programme overview from this demo session.')}<div className={panel}>{row('Catalogue courses', `${catalogue.length} available courses`, <button className={link} onClick={() => go('Course Management')}>Manage courses</button>, 'book')}{row('Learning progress', `${overall}% across ${enrolled.length} enrolments`, <button className={link} onClick={() => go('My Learning')}>View learning</button>, 'chart')}{row('Assessment activity', `${Object.keys(submissions).length} submitted · ${pending.length} pending`, <button className={link} onClick={() => go('Assessment Management')}>View assessments</button>, 'clipboard')}</div></>
+    if (page === 'My Profile') return <>{heading(page, 'View your account and assigned access.')}<div className={`${panel} max-w-xl p-5`}><div className="flex items-center gap-3"><span className="grid size-12 place-items-center rounded-full bg-[#e9eef6] font-bold">{initials}</span><div><h2 className="text-xl font-bold">{name}</h2><p className={`text-sm ${muted}`}>{email}</p><p className={`text-sm ${muted}`}>Assigned role: {roleLabel}</p></div></div>{hasPermission('progress:read') && <p className={`my-4 text-sm ${muted}`}>{enrolled.length} enrolled · {finished} completed · {overall}% overall progress</p>}</div></>
+    if (page === 'Course Management') return <>{heading(page, 'Review the courses in the learning catalogue.', hasPermission('course:create') && <button className={button} onClick={() => setModal({ kind: 'course' })}>Add course</button>)}<div className={panel}>{catalogue.map(item => row(item.title, `${item.category} · ${item.instructor}`, <button className={link} onClick={() => openCourse(item)}>View course</button>, 'book'))}</div></>
+    if (page === 'Curriculum Management') return <>{heading(page, 'Upload curriculum materials and review your working notes.')}<FileUploadCenter roles={access.roles} /><section className="mt-6">{heading('Curriculum notes', 'Capture ideas for curriculum changes.', <button className={button} onClick={() => setModal({ kind: 'note' })}>Add note</button>)}{staffNotes[page]?.length ? <div className={panel}>{staffNotes[page].map((note, index) => row(note, `Draft note ${index + 1}`, null))}</div> : empty('No curriculum notes yet.')}</section></>
+    if (page === 'Files & Uploads') return <>{heading(page, 'Upload role-approved files and access files shared with your role.')}<FileUploadCenter roles={access.roles} /></>
+    if (['Training Dashboard', 'Reports and Analytics', 'Training Evaluation'].includes(page)) return <>{heading(page, 'Programme overview from this demo session.')}<div className={panel}>{row('Catalogue courses', `${catalogue.length} available courses`, canVisitPage('Course Management') && <button className={link} onClick={() => go('Course Management')}>Manage courses</button>, 'book')}{row('Learning progress', `${overall}% across ${enrolled.length} enrolments`, canVisitPage('My Learning') && <button className={link} onClick={() => go('My Learning')}>View learning</button>, 'chart')}{row('Assessment activity', `${Object.keys(submissions).length} submitted · ${pending.length} pending`, canVisitPage('Assessment Management') && <button className={link} onClick={() => go('Assessment Management')}>View assessments</button>, 'clipboard')}</div></>
     if (page === 'Assessment Management') return <>{heading(page, 'Review assessment submissions made in this demo session.')}<div className={panel}>{assessmentSeed.map((item, index) => row(item.title, item.id in submissions ? `Submitted by ${name}` : 'No submission yet', item.id in submissions && <button className={link} onClick={() => setModal({ kind: 'assessment', index })}>Review submission</button>, 'clipboard'))}</div></>
-    if (page === 'Member Management' || page === 'User and Roles') return <>{heading(page, 'Inspect the sample learner and switch between available demo views.')}<div className={panel}>{row(name, `${email} · ${enrolled.length} enrolled courses`, <button className={link} onClick={() => go('My Profile')}>View profile</button>, 'user')}</div></>
-    if (page === 'Settings') return <>{heading(page, 'Configure the workspace view for this session.')}<div className={`${panel} max-w-lg p-5`}><label className="grid gap-2 text-sm font-bold">Demo role<select value={role} onChange={event => switchRole(event.target.value)} className={field}>{roles.map(item => <option key={item}>{item}</option>)}</select></label><p className={`mt-3 text-sm ${muted}`}>Role switching is for preview only and does not authenticate an account.</p></div></>
+    if (page === 'Member Management' || page === 'User and Roles') return <>{heading(page, 'Manage accounts and role assignments available to your permissions.')}<div className={panel}>{row(name, `${email} · ${roleLabel}`, <button className={link} onClick={() => go('My Profile')}>View profile</button>, 'user')}</div></>
+    if (page === 'Settings') return <>{heading(page, 'Review your assigned workspace access.')}<div className={`${panel} max-w-lg p-5`}><p className="font-bold">Assigned roles</p><p className={`mt-2 text-sm ${muted}`}>{roleLabel}</p><p className="mt-4 font-bold">Granted permissions</p><ul className={`mt-2 list-inside list-disc text-sm ${muted}`}>{access.permissions.map(permission => <li key={permission}>{permission}</li>)}</ul></div></>
     return <>{heading(page, 'Capture curriculum ideas and review notes in this demo.', <button className={button} onClick={() => setModal({ kind: 'note' })}>Add curriculum note</button>)}{staffNotes[page]?.length ? <div className={panel}>{staffNotes[page].map((note, index) => row(note, `Draft note ${index + 1}`, null))}</div> : empty('No curriculum notes yet.')}</>
   }
-  function switchRole(next: string) { setRole(next); close(); go(next === 'Member' ? 'Dashboard' : 'Training Dashboard') }
   function renderModal() {
     if (!modal) return null
     const index = modal.index ?? 0
-    if (modal.kind === 'account') return <Dialog title="Your workspace" close={close}><p className={`mb-4 text-sm ${muted}`}>Switch demo views to explore the member and staff experiences. This does not sign you in.</p><label className="grid gap-2 text-sm font-bold">Demo role<select value={role} onChange={event => switchRole(event.target.value)} className={field}>{roles.map(item => <option key={item}>{item}</option>)}</select></label><button className={`${lightButton} mt-4`} onClick={() => { close(); go('My Profile') }}>My profile</button></Dialog>
+    if (modal.kind === 'account') return <Dialog title="Your account" close={close}><p className="font-semibold">{name}</p><p className={`mt-1 text-sm ${muted}`}>{email}</p><p className={`mt-3 text-sm ${muted}`}>Assigned roles: {roleLabel}</p><button className={`${lightButton} mt-4`} onClick={() => { close(); go('My Profile') }}>My profile</button><button className={`${lightButton} mt-2 w-full`} onClick={() => void logout()}>Sign out</button></Dialog>
     if (modal.kind === 'thread') {
       const item = discussions[index]
-      return <Dialog title={item.title} close={close}><p className={`text-sm ${muted}`}>{item.author}</p><p className="my-3">{item.body}</p><div className="mb-4 space-y-2">{item.replies.map((reply, i) => <p key={i} className="rounded-lg bg-[#f0f3f8] p-3 text-sm">{reply}</p>)}</div><form className="grid gap-3" onSubmit={event => { event.preventDefault(); const data = new FormData(event.currentTarget); setDiscussions(discussions.map((entry, i) => i === index ? { ...entry, replies: [...entry.replies, `${name}: ${String(data.get('reply')).trim()}`] } : entry)); event.currentTarget.reset(); notify('Reply posted.') }}><label className="grid gap-2 text-sm font-bold">Your reply<textarea name="reply" className={field} rows={3} required /></label><button className={`${button} justify-self-start`}>Post reply</button></form></Dialog>
+      return <Dialog title={item.title} close={close}><p className={`text-sm ${muted}`}>{item.author}</p><p className="my-3">{item.body}</p><div className="mb-4 space-y-2">{item.replies.map((reply, i) => <p key={i} className="rounded-lg bg-[#f0f3f8] p-3 text-sm">{reply}</p>)}</div>{hasPermission('discussion:create') && <form className="grid gap-3" onSubmit={event => { event.preventDefault(); const data = new FormData(event.currentTarget); setDiscussions(discussions.map((entry, i) => i === index ? { ...entry, replies: [...entry.replies, `${name}: ${String(data.get('reply')).trim()}`] } : entry)); event.currentTarget.reset(); notify('Reply posted.') }}><label className="grid gap-2 text-sm font-bold">Your reply<textarea name="reply" className={field} rows={3} required /></label><button className={`${button} justify-self-start`}>Post reply</button></form>}</Dialog>
     }
     if (modal.kind === 'assessment') {
       const item = assessmentSeed[index]
@@ -268,14 +382,14 @@ export default function LearningPortal({ initialTime }: { initialTime: number })
     {mobile && <button aria-label="Close navigation" onClick={() => setMobile(false)} className="fixed inset-0 z-20 bg-[#0c1728]/60 lg:hidden" />}
     <aside id="site-navigation" className={`fixed inset-y-0 left-0 z-30 flex w-[238px] flex-col bg-[#101e34] text-white ${mobile ? 'visible' : 'invisible lg:visible'}`}>
       <button onClick={() => go('Dashboard')} className="mx-4 flex min-h-[78px] items-center gap-3 border-b border-[#304057] px-2 text-left"><span className="grid size-10 place-items-center rounded-[10px] border border-[#ebc984]/45 bg-[#26344a] text-[#f0cc82]"><Icon name="logo" size={23} /></span><span><strong className="block font-display text-[23px] leading-6 tracking-[.015em]">Pro TRUTH</strong><span className="text-xs font-bold tracking-[.1em] text-[#b9c6d8]">LEARNING PLATFORM</span></span></button>
-      <nav aria-label="Workspace navigation" className="min-h-0 flex-1 overflow-y-auto px-4 py-5"><p className="mb-2 px-3 text-xs font-bold tracking-[.13em] text-[#a8b9d0]">LEARNING</p><div className="space-y-0.5">{nav.map(item => navButton(item.title, item.icon))}</div>{role !== 'Member' && <><p className="mt-5 mb-2 px-3 text-xs font-bold tracking-[.13em] text-[#a8b9d0]">TRAINING MANAGEMENT</p>{staffNav.map((title, index) => navButton(title, (['chart', 'book', 'grid', 'user', 'clipboard', 'award', 'calendar', 'chart'] as const)[index]))}</>}{role === 'Administrator' && <><p className="mt-5 mb-2 px-3 text-xs font-bold tracking-[.13em] text-[#a8b9d0]">ADMINISTRATION</p>{navButton('User and Roles', 'shield')}{navButton('Settings', 'grid')}</>}</nav>
-      <div className="mx-4 border-t border-[#304057] py-3"><button aria-label="Switch demo role" onClick={() => setModal({ kind: 'account' })} className="flex min-h-[54px] w-full items-center gap-2.5 rounded-lg px-2 text-left hover:bg-[#23344e]"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#2a3950] text-[#edc982]"><Icon name="shield" size={17} /></span><span className="min-w-0 flex-1"><span className="block text-xs text-[#becbdb]">DEMO WORKSPACE</span><strong className="block text-sm">{role} View</strong></span><Icon name="down" size={15} /></button></div>
+      <nav aria-label="Workspace navigation" className="min-h-0 flex-1 overflow-y-auto px-4 py-5">{nav.some(canAccessItem) && <><p className="mb-2 px-3 text-xs font-bold tracking-[.13em] text-[#a8b9d0]">LEARNING</p><div className="space-y-0.5">{nav.filter(canAccessItem).map(item => navButton(item.title, item.icon))}</div></>}{staffNav.some(canAccessItem) && <><p className="mt-5 mb-2 px-3 text-xs font-bold tracking-[.13em] text-[#a8b9d0]">TRAINING MANAGEMENT</p>{staffNav.filter(canAccessItem).map(item => navButton(item.title, item.icon))}</>}{filesNav.some(canAccessItem) && <><p className="mt-5 mb-2 px-3 text-xs font-bold tracking-[.13em] text-[#a8b9d0]">FILES</p>{filesNav.filter(canAccessItem).map(item => navButton(item.title, item.icon))}</>}{adminNav.some(canAccessItem) && <><p className="mt-5 mb-2 px-3 text-xs font-bold tracking-[.13em] text-[#a8b9d0]">ADMINISTRATION</p>{adminNav.filter(canAccessItem).map(item => navButton(item.title, item.icon))}</>}</nav>
+      <div className="mx-4 border-t border-[#304057] py-3"><button aria-label="Open account menu" onClick={() => setModal({ kind: 'account' })} className="flex min-h-[54px] w-full items-center gap-2.5 rounded-lg px-2 text-left hover:bg-[#23344e]"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#2a3950] text-[#edc982]"><Icon name="shield" size={17} /></span><span className="min-w-0 flex-1"><span className="block text-xs text-[#becbdb]">SIGNED IN</span><strong className="block truncate text-sm">{roleLabel}</strong></span><Icon name="down" size={15} /></button></div>
     </aside>
     <div className="min-w-0 lg:ml-[238px]">
-      <header className="border-b border-[#e4e8ef] bg-white"><div className="mx-auto flex min-h-[68px] max-w-[1570px] items-center justify-between gap-2 px-4 sm:px-7 xl:px-9"><div className="flex min-w-0 items-center gap-2 text-sm"><button aria-label="Open navigation" aria-expanded={mobile} aria-controls="site-navigation" onClick={() => setMobile(true)} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-[#edf2f8] lg:hidden"><Icon name="menu" /></button><span className={`hidden sm:inline ${muted}`}>{staffNav.includes(page) ? 'Training Workspace' : page === 'Settings' || page === 'User and Roles' ? 'Administration' : 'Member Portal'}</span><span className={`hidden sm:inline ${muted}`}><Icon name="chevron" size={13} /></span><span aria-current="page" className="font-bold">{page}</span></div><div className="flex shrink-0 items-center gap-1 sm:gap-3"><span className={`hidden items-center gap-2 text-sm md:flex ${muted}`}><Icon name="calendar" size={17} />{dateText(atDay(0), { weekday: 'short', month: 'short', day: 'numeric' })}</span><button aria-label={`Notifications, ${notices.length - read.length} unread`} onClick={() => go('Notifications')} className="relative grid size-11 place-items-center rounded-lg hover:bg-[#edf2f8]"><Icon name="bell" size={20} />{read.length < notices.length && <span className="absolute top-2.5 right-2.5 size-2 rounded-full border border-white bg-[#a66b27]" />}</button><div className="h-7 w-px bg-[#e4e8ef]" /><button aria-label="Open profile and demo roles" onClick={() => setModal({ kind: 'account' })} className="flex min-h-11 items-center gap-2 rounded-lg px-1.5 text-left hover:bg-[#edf2f8]"><span className="grid size-[34px] shrink-0 place-items-center rounded-full bg-[#e9eef7] text-xs font-bold text-[#294765]">{initials}</span><span className="hidden max-w-[135px] truncate text-sm font-bold sm:block">{name}</span><Icon name="down" size={14} /></button></div></div></header>
-      <main className="mx-auto max-w-[1570px] px-4 pt-5 pb-8 sm:px-7 xl:px-9 xl:pt-6">{renderPage()}<footer className={`mt-7 border-t border-[#e3e7ef] pt-4 text-sm ${muted}`}>Pro TRUTH LMS · Demo workspace. Changes last until you refresh.</footer></main>
+      <header className="border-b border-[#e4e8ef] bg-white"><div className="mx-auto flex min-h-[68px] max-w-[1570px] items-center justify-between gap-2 px-4 sm:px-7 xl:px-9"><div className="flex min-w-0 items-center gap-2 text-sm"><button aria-label="Open navigation" aria-expanded={mobile} aria-controls="site-navigation" onClick={() => setMobile(true)} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-[#edf2f8] lg:hidden"><Icon name="menu" /></button><span className={`hidden sm:inline ${muted}`}>{staffNav.some(item => item.title === page) ? 'Training Workspace' : adminNav.some(item => item.title === page) ? 'Administration' : filesNav.some(item => item.title === page) ? 'File Workspace' : 'Member Portal'}</span><span className={`hidden sm:inline ${muted}`}><Icon name="chevron" size={13} /></span><span aria-current="page" className="font-bold">{page}</span></div><div className="flex shrink-0 items-center gap-1 sm:gap-3"><span className={`hidden items-center gap-2 text-sm md:flex ${muted}`}><Icon name="calendar" size={17} />{dateText(atDay(0), { weekday: 'short', month: 'short', day: 'numeric' })}</span><button aria-label={`Notifications, ${notices.length - read.length} unread`} onClick={() => go('Notifications')} className="relative grid size-11 place-items-center rounded-lg hover:bg-[#edf2f8]"><Icon name="bell" size={20} />{read.length < notices.length && <span className="absolute top-2.5 right-2.5 size-2 rounded-full border border-white bg-[#a66b27]" />}</button><div className="h-7 w-px bg-[#e4e8ef]" /><button aria-label="Open account menu" onClick={() => setModal({ kind: 'account' })} className="flex min-h-11 items-center gap-2 rounded-lg px-1.5 text-left hover:bg-[#edf2f8]"><span className="grid size-[34px] shrink-0 place-items-center rounded-full bg-[#e9eef7] text-xs font-bold text-[#294765]">{initials}</span><span className="hidden max-w-[135px] truncate text-sm font-bold sm:block">{name}</span><Icon name="down" size={14} /></button></div></div></header>
+      <main className="mx-auto max-w-[1570px] px-4 pt-5 pb-8 sm:px-7 xl:px-9 xl:pt-6">{renderPage()}<footer className={`mt-7 border-t border-[#e3e7ef] pt-4 text-sm ${muted}`}>Pro TRUTH LMS · Access is determined by your assigned roles.</footer></main>
     </div>
-    <StudyAssistant context={page === 'Course Details' ? { course: course.title, summary: course.summary, lesson: course.id in completed ? course.lessons[lesson] : undefined } : undefined} />
+    <StudyAssistant context={page === 'Course Details' ? { course: course.title, summary: course.summary, lesson: hasPermission('progress:read') && course.id in completed ? course.lessons[lesson] : undefined } : undefined} />
     {renderModal()}
     {notice && <div role="status" className="fixed right-4 bottom-4 z-40 max-w-[calc(100%-2rem)] rounded-lg bg-[#152943] px-4 py-3 text-sm font-semibold text-white shadow-lg">{notice}</div>}
   </div>

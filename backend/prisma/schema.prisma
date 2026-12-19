@@ -115,6 +115,12 @@ enum ResourceVisibility {
   PRIVATE
 }
 
+enum FileUploadPurpose {
+  MEMBER_SUBMISSION
+  CURRICULUM
+  TEACHING_RESOURCE
+}
+
 enum DiscussionStatus {
   PENDING
   APPROVED
@@ -209,6 +215,7 @@ model User {
   attendance      Attendance[]
   actionItems     ActionItem[]          @relation("ActionItemOwner")
   notifications   Notification[]
+  fileUploads     FileUpload[]
 
   @@map("users")
 }
@@ -221,6 +228,23 @@ model UserRole {
 
   @@id([userId, roleId])
   @@map("user_roles")
+}
+
+model FileUpload {
+  id           Int               @id @default(autoincrement())
+  ownerId      Int               @map("owner_id")
+  purpose      FileUploadPurpose
+  label        String
+  originalName String            @map("original_name")
+  mimeType     String            @map("mime_type")
+  size         Int
+  storageKey   String            @unique @map("storage_key")
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  owner        User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, createdAt])
+  @@index([purpose, createdAt])
+  @@map("file_uploads")
 }
 
 model Category {

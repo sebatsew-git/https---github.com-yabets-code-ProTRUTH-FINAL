@@ -2,7 +2,8 @@ type ApiError = { error?: string }
 
 export async function api<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers)
-  if (!headers.has('Content-Type') && options.body !== undefined) {
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
+  if (!headers.has('Content-Type') && options.body !== undefined && !isFormData) {
     headers.set('Content-Type', 'application/json')
   }
   const response = await fetch(`/api${path}`, {

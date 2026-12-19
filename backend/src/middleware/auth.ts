@@ -9,7 +9,34 @@ export function requireAuth(request: Request, response: Response, next: NextFunc
   }
 
   try {
-    request.admin = jwt.verify(token, process.env.JWT_SECRET)
+    const payload = jwt.verify(token, process.env.JWT_SECRET)
+    if (typeof payload === 'string' || payload.type !== 'admin') {
+      response.status(403).json({ error: 'Administrator access is required.' })
+      return
+    }
+    request.admin = payload
+    next()
+  } catch {
+    response.status(401).json({ error: 'Your session has expired.' })
+  }
+}
+
+export function requireLearnerAuth(request: Request, response: Response, next: NextFunction): void {
+  const token = request.cookies?.auth
+  const secret = process.env.JWT_SECRET
+  if (!token || !secret) {
+    response.status(401).json({ error: 'Authentication required.' })
+    return
+  }
+
+  try {
+    const payload = jwt.verify(token, secret)
+    if (typeof payload === 'string' || payload.type !== 'learner'
+      || typeof payload.id !== 'number' || typeof payload.email !== 'string') {
+      response.status(401).json({ error: 'Your session has expired.' })
+      return
+    }
+    request.learner = { id: payload.id, email: payload.email }
     next()
   } catch {
     response.status(401).json({ error: 'Your session has expired.' })

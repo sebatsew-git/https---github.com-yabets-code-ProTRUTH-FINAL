@@ -2,13 +2,27 @@ import { Router } from 'express'
 import type { Request, Response } from 'express'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
+import { Prisma, RoleName, UserStatus } from '@prisma/client'
+import { prisma } from '../config/db.js'
+import { requireLearnerAuth } from '../middleware/auth.js'
 import { Admin } from '../models/Admin.js'
+import { getLearnerAccess } from '../services/learner-access.js'
 
 export const authRouter = Router()
 
+function hasOnlyFields(input: Record<string, unknown>, fields: string[]): boolean {
+  return Object.keys(input).every((field) => fields.includes(field))
+}
+
 authRouter.post('/login', async (request: Request, response: Response) => {
-  const email = String(request.body.email || '').trim().toLowerCase()
-  const password = String(request.body.password || '')
+  const body: unknown = request.body
+  if (!body || typeof body !== 'object' || Array.isArray(body)
+    || !hasOnlyFields(body as Record<string, unknown>, ['email', 'password'])) {
+    return response.status(400).json({ error: 'Email and password are required.' })
+  }
+  const input = body as Record<string, unknown>
+  const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : ''
+  const password = typeof input.password === 'string' ? input.password : ''
   if (!email || !password) return response.status(400).json({ error: 'Email and password are required.' })
 
   try {
@@ -20,12 +34,114 @@ authRouter.post('/login', async (request: Request, response: Response) => {
     if (!process.env.JWT_SECRET) {
       return response.status(503).json({ error: 'Server authentication is not configured.' })
     }
-    const token = jwt.sign({ id: admin.id, email: admin.email }, process.env.JWT_SECRET, { expiresIn: '8h' })
+    const token = jwt.sign({ id: admin.id, email: admin.email, type: 'admin' }, process.env.JWT_SECRET, { expiresIn: '8h' })
     response.cookie('auth', token, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' })
     response.json({ admin: { id: admin.id, email: admin.email } })
   } catch {
     response.status(503).json({ error: 'Database authentication is unavailable.' })
   }
+})
+
+authRouter.post('/signup', async (request: Request, response: Response) => {
+  const body: unknown = request.body
+  if (!body || typeof body !== 'object' || Array.isArray(body)
+    || !hasOnlyFields(body as Record<string, unknown>, ['name', 'email', 'password'])) {
+    return response.status(400).json({ error: 'Name, email, and password are required.' })
+  }
+
+  const input = body as Record<string, unknown>
+  const name = typeof input.name === 'string' ? input.name.trim() : ''
+  const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : ''
+  const password = typeof input.password === 'string' ? input.password : ''
+  if (!name || name.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    || email.length > 254 || password.length < 8 || password.length > 72) {
+    return response.status(400).json({
+      error: 'Enter a name, valid email, and password between 8 and 72 characters.',
+    })
+  }
+
+  const secret = process.env.JWT_SECRET
+  if (!secret) return response.status(503).json({ error: 'Server authentication is not configured.' })
+
+  const memberRole = await prisma.role.findUnique({ where: { name: RoleName.MEMBER } })
+  if (!memberRole) {
+    return response.status(503).json({ error: 'Learner registration is not configured on this server.' })
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12)
+  try {
+    const user = await prisma.user.create({
+      data: {
+        name,
+        email,
+        passwordHash,
+        status: UserStatus.ACTIVE,
+        roles: { create: { role: { connect: { id: memberRole.id } } } },
+      },
+      select: { id: true, name: true, email: true },
+    })
+    const token = jwt.sign({ id: user.id, email: user.email, type: 'learner' }, secret, { expiresIn: '8h' })
+    response.cookie('auth', token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+    })
+    return response.status(201).json({ user })
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return response.status(409).json({ error: 'An account with this email already exists.' })
+    }
+    throw error
+  }
+})
+
+authRouter.post('/learner/login', async (request: Request, response: Response) => {
+  const body: unknown = request.body
+  if (!body || typeof body !== 'object' || Array.isArray(body)
+    || !hasOnlyFields(body as Record<string, unknown>, ['email', 'password'])) {
+    return response.status(400).json({ error: 'Email and password are required.' })
+  }
+  const input = body as Record<string, unknown>
+  const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : ''
+  const password = typeof input.password === 'string' ? input.password : ''
+  if (!email || !password) {
+    return response.status(400).json({ error: 'Email and password are required.' })
+  }
+
+  const secret = process.env.JWT_SECRET
+  if (!secret) return response.status(503).json({ error: 'Server authentication is not configured.' })
+
+  const user = await prisma.user.findUnique({ where: { email } })
+  if (!user || user.status !== UserStatus.ACTIVE || !user.passwordHash
+    || !(await bcrypt.compare(password, user.passwordHash))) {
+    return response.status(401).json({ error: 'Invalid email or password.' })
+  }
+
+  const token = jwt.sign({ id: user.id, email: user.email, type: 'learner' }, secret, { expiresIn: '8h' })
+  response.cookie('auth', token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+  })
+  return response.json({ user: { id: user.id, name: user.name, email: user.email } })
+})
+
+authRouter.post('/learner/logout', (request: Request, response: Response) => {
+  response.clearCookie('auth')
+  response.json({ ok: true })
+})
+
+authRouter.get('/learner/session', requireLearnerAuth, async (request: Request, response: Response) => {
+  const learner = request.learner
+  if (!learner) return response.status(401).json({ error: 'Authentication required.' })
+
+  const access = await getLearnerAccess(learner.id)
+  if (!access) {
+    response.clearCookie('auth')
+    return response.status(403).json({ error: 'This account has no active role assignment.' })
+  }
+
+  response.json(access)
 })
 
 authRouter.post('/logout', (request: Request, response: Response) => {
@@ -40,7 +156,11 @@ authRouter.get('/session', (request: Request, response: Response) => {
     return response.status(503).json({ error: 'Server authentication is not configured.' })
   }
   try {
-    response.json({ admin: jwt.verify(token, process.env.JWT_SECRET) })
+    const session = jwt.verify(token, process.env.JWT_SECRET)
+    if (typeof session === 'string' || session.type !== 'admin') {
+      return response.status(401).json({ error: 'Session expired.' })
+    }
+    response.json({ admin: session })
   } catch {
     response.status(401).json({ error: 'Session expired.' })
   }

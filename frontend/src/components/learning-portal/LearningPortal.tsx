@@ -153,6 +153,11 @@ export default function LearningPortal({ initialTime, access }: { initialTime: n
   const [catalogue, setCatalogue] = useState(courses)
   const [courseId, setCourseId] = useState('foundations')
   const [lesson, setLesson] = useState(0)
+  const [courseModule, setCourseModule] = useState(0)
+  const [courseTab, setCourseTab] = useState('Overview')
+  const [courseSlide, setCourseSlide] = useState(0)
+  const [courseAnswers, setCourseAnswers] = useState<Record<number, number>>({})
+  const [courseQuizSubmitted, setCourseQuizSubmitted] = useState(false)
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('All')
   const [discussions, setDiscussions] = useState(discussionSeed)
@@ -202,11 +207,12 @@ export default function LearningPortal({ initialTime, access }: { initialTime: n
     setCourseId(item.id)
     const next = hasPermission('progress:read') ? item.lessons.findIndex((_, i) => !completed[item.id]?.includes(i)) : 0
     setLesson(Math.max(0, next))
+    setCourseModule(0)
+    setCourseTab('Overview')
+    setCourseSlide(0)
+    setCourseAnswers({})
+    setCourseQuizSubmitted(false)
     go('Course Details')
-  }
-  function completeLesson() {
-    setCompleted(previous => ({ ...previous, [course.id]: [...new Set([...(previous[course.id] ?? []), lesson])] }))
-    notify('Lesson marked complete.')
   }
   function submit(event: FormEvent<HTMLFormElement>, action: (data: FormData) => void) { event.preventDefault(); action(new FormData(event.currentTarget)); close() }
   function courseCard(item: Course) {
@@ -285,32 +291,167 @@ export default function LearningPortal({ initialTime, access }: { initialTime: n
     }
     if (page === 'Course Details') {
       const inLearning = hasPermission('progress:read') && course.id in completed
-      return <>
-        {heading(course.title, course.summary, <button className={lightButton} onClick={() => go(inLearning ? 'My Learning' : 'Course Catalogue')}>Back to courses</button>)}
-        <div className="grid gap-4 lg:grid-cols-[minmax(230px,1fr)_minmax(0,2fr)]">
-          <aside className={`${panel} p-4`}>
-            <h2 className="font-bold">Course outline</h2>
-            <p className={`my-2 text-sm ${muted}`}>{course.instructor} · {course.total} lessons</p>
-            {inLearning && <Progress value={percent(course)} />}
-            <ol className="mt-2">{course.lessons.map((title, index) => <li key={title}><button aria-current={lesson === index ? 'step' : undefined} className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm ${lesson === index ? 'bg-[#eaf0f7] font-bold' : 'hover:bg-[#f3f5f8]'}`} onClick={() => setLesson(index)}>{completed[course.id]?.includes(index) ? <Icon name="check" size={16} /> : <span className="w-4 shrink-0">{index + 1}.</span>}{title}</button></li>)}</ol>
-          </aside>
-          <article className={`${panel} p-5 sm:p-7`}>
-            <Pill>{course.category}</Pill>
-            <h2 className="mt-4 text-2xl font-bold">{inLearning ? course.lessons[lesson] : 'About this course'}</h2>
-            <p className={`mt-3 leading-7 ${muted}`}>{inLearning ? `In this lesson, you’ll consider ${course.lessons[lesson].toLowerCase()} through the lens of ${course.category.toLowerCase()}. As you work through the topic, note one principle you can explain to someone else and one question to bring to a discussion.` : course.summary}</p>
-            {inLearning && <div className="mt-5 rounded-xl bg-[#f3f6fa] p-4"><h3 className="font-bold">Reflection activity</h3><p className={`mt-1 text-sm ${muted}`}>Write a short response in your notes: What did this topic clarify for you, and how might you apply it in a conversation or study group?</p></div>}
-            <div className="mt-5 flex flex-wrap gap-2">
-              {inLearning ? <>
-                <button className={button} disabled={completed[course.id].includes(lesson)} onClick={completeLesson}>{completed[course.id].includes(lesson) ? 'Completed' : 'Mark complete'} <Icon name="check" size={16} /></button>
-                {lesson > 0 && <button className={lightButton} onClick={() => setLesson(lesson - 1)}>Previous lesson</button>}
-                {lesson + 1 < course.total && <button className={lightButton} onClick={() => setLesson(lesson + 1)}>Next lesson <Icon name="arrow" size={16} /></button>}
-              </> : hasPermission('enrollment:create')
-                ? <button className={button} onClick={() => { setCompleted({ ...completed, [course.id]: [] }); setLesson(0); notify('Course added to My Learning.') }}>Enrol in course</button>
-                : <p className={`text-sm ${muted}`}>Your assigned role does not allow course enrollment.</p>}
+      const lessonsPerModule = 3
+      const courseModuleCount = Math.ceil(course.lessons.length / lessonsPerModule)
+      const moduleStart = courseModule * lessonsPerModule
+      const moduleLessons = course.lessons.slice(moduleStart, moduleStart + lessonsPerModule)
+      const moduleTitle = moduleLessons[0] ?? course.title
+      const moduleProgress = moduleLessons.length
+        ? Math.round(moduleLessons.filter((_, index) => completed[course.id]?.includes(moduleStart + index)).length / moduleLessons.length * 100)
+        : 0
+      const courseTabs = ['Overview', 'Video', 'Reading', 'Slides', 'Quiz']
+      const courseSlides = [
+        { title: 'Understanding the central idea', subtitle: 'Module orientation', body: `This presentation introduces ${moduleTitle.toLowerCase()} and connects it to the wider study of ${course.category.toLowerCase()}.`, points: [`Clarify the meaning of ${moduleLessons[0]?.toLowerCase() ?? 'the topic'}.`, 'Consider the biblical and practical context.', 'Prepare to explain the lesson in your own words.'], reference: course.category },
+        { title: 'Reading with care', subtitle: 'Practice and reflection', body: 'Good learning begins with patient attention. Read carefully, identify key claims, and distinguish a clear explanation from a conclusion you still need to test.', points: ['Look for the main claim.', 'Check the supporting reasons.', 'Write down questions before moving on.'], reference: 'Study and reflection' },
+        { title: 'Responding with clarity', subtitle: 'Application', body: 'Use what you have studied to communicate clearly, listen respectfully, and remain willing to learn as you engage a difficult question.', points: ['Explain one key idea simply.', 'Give a fair account of the opposing view.', 'Apply the lesson to a real conversation.'], reference: 'From learning to practice' },
+      ]
+      const courseQuestions = [
+        { question: `What is the best first step when beginning a lesson on ${moduleLessons[0]?.toLowerCase() ?? 'this topic'}?`, options: ['Ignore the context', 'Clarify the main idea and questions', 'Memorize isolated facts', 'Avoid reflection'], answer: 1, explanation: 'A clear starting point helps you identify the central idea and understand what the lesson is asking you to do.' },
+        { question: 'How should you respond to a viewpoint you do not yet understand?', options: ['Repeat assumptions', 'Listen carefully and ask clarifying questions', 'Avoid the conversation', 'Dismiss the viewpoint'], answer: 1, explanation: 'Listening carefully and asking for clarification creates a fairer and more thoughtful discussion.' },
+        { question: 'What shows a strong application of this course material?', options: ['Using it with humility and clarity', 'Speaking only in broad claims', 'Avoiding practical examples', 'Memorizing terms without explanation'], answer: 0, explanation: 'Strong application explains the idea clearly and uses it thoughtfully in a real setting.' },
+      ]
+      const courseScore = courseQuestions.reduce((total, question, index) => total + (courseAnswers[index] === question.answer ? 1 : 0), 0)
+      const changeCourseModule = (index: number) => {
+        setCourseModule(index)
+        setCourseTab('Overview')
+        setCourseSlide(0)
+        setCourseAnswers({})
+        setCourseQuizSubmitted(false)
+        setLesson(index * lessonsPerModule)
+      }
+      return (
+        <>
+          <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className={`mb-1 text-xs font-bold tracking-[.16em] ${muted}`}>MY COURSES / {course.category}</p>
+              <h1 className="text-3xl font-bold tracking-[-.035em]">{course.title}</h1>
+              <p className={`mt-1 text-sm ${muted}`}>{course.instructor} · {course.total} lessons</p>
             </div>
-          </article>
-        </div>
-      </>
+            <button className={lightButton} onClick={() => go(inLearning ? 'My Learning' : 'Course Catalogue')}>Back to courses</button>
+          </div>
+          <div className="grid gap-5 xl:grid-cols-[285px_minmax(0,1fr)]">
+            <aside className={`${panel} h-fit p-4`}>
+              <p className="mb-3 px-2 text-[11px] font-bold tracking-[.16em] text-[#8792a3]">COURSE CONTENT</p>
+              {Array.from({ length: courseModuleCount }, (_, index) => {
+                const start = index * lessonsPerModule
+                const lessons = course.lessons.slice(start, start + lessonsPerModule)
+                const complete = lessons.every((_, lessonIndex) => completed[course.id]?.includes(start + lessonIndex))
+                return (
+                  <button key={lessons[0]} aria-current={courseModule === index ? 'step' : undefined} onClick={() => changeCourseModule(index)} className={`mb-1.5 flex w-full items-start gap-2.5 rounded-lg px-2.5 py-3 text-left ${courseModule === index ? 'bg-[#edf3fc] text-[#244b7d]' : 'text-[#536174] hover:bg-[#f2f5fa]'}`}>
+                    <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${courseModule === index ? 'bg-[#dce8f8]' : 'bg-[#f0f2f6]'} text-sm font-bold`}>{complete ? <Icon name="check" size={16} /> : index + 1}</span>
+                    <span className="min-w-0"><strong className="block text-sm leading-5">{lessons[0]}</strong><small className="mt-1 block text-xs text-[#8994a5]">{lessons.length} lessons · Module {index + 1}</small></span>
+                  </button>
+                )
+              })}
+              <p className="mt-6 mb-3 px-2 text-[11px] font-bold tracking-[.16em] text-[#8792a3]">COURSE RESOURCES</p>
+              <button onClick={() => setCourseTab('Reading')} className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm text-[#536174] hover:bg-[#f2f5fa]"><span className="grid size-8 place-items-center rounded-lg bg-[#f0f2f6]"><Icon name="file" size={16} /></span><strong>Reading Materials</strong></button>
+              <button onClick={() => setCourseTab('Quiz')} className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm text-[#536174] hover:bg-[#f2f5fa]"><span className="grid size-8 place-items-center rounded-lg bg-[#f0f2f6]"><Icon name="clipboard" size={16} /></span><strong>Assessments</strong></button>
+            </aside>
+            <div className="min-w-0">
+              <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+                <div><p className={`mb-1 text-xs ${muted}`}>{course.title} · Module {courseModule + 1}</p><h2 className="text-2xl font-bold">{moduleTitle}</h2></div>
+                {inLearning && <button className={moduleProgress === 100 ? lightButton : button} onClick={() => {
+                  setCompleted(previous => ({ ...previous, [course.id]: [...new Set([...(previous[course.id] ?? []), ...moduleLessons.map((_, index) => moduleStart + index)])] }))
+                  notify('Module marked complete.')
+                }}>{moduleProgress === 100 ? 'Completed' : 'Mark module complete'}</button>}
+              </div>
+              <div className={`${panel} mb-5 p-4`}>
+                <div className="mb-2 flex justify-between text-sm"><strong>Overall Course Progress</strong><strong>{inLearning ? percent(course) : 0}%</strong></div>
+                <Progress value={inLearning ? percent(course) : 0} />
+              </div>
+              <nav aria-label="Course content" className="mb-5 flex gap-6 overflow-x-auto border-b border-[#e3e7ed]">
+                {courseTabs.map(tab => <button key={tab} onClick={() => setCourseTab(tab)} className={`border-b-2 px-1 py-3 text-sm font-semibold whitespace-nowrap ${courseTab === tab ? 'border-[#244b7d] text-[#244b7d]' : 'border-transparent text-[#7d899a]'}`}>{tab}</button>)}
+              </nav>
+
+              {courseTab === 'Overview' && (
+                <>
+                  <div className="mb-5 grid gap-3 sm:grid-cols-3">
+                    {[{ value: moduleLessons.length, label: 'Lessons' }, { value: `${moduleLessons.length * 12} min`, label: 'Estimated Duration' }, { value: `${moduleProgress}%`, label: 'Module Completion' }].map(stat => <div key={stat.label} className={`${panel} p-4`}><strong className="block text-2xl text-[#244b7d]">{stat.value}</strong><small className={`text-xs ${muted}`}>{stat.label}</small></div>)}
+                  </div>
+                  <section className={`${panel} p-5`}>
+                    <h2 className="text-lg font-bold text-[#1d3454]">About this Module</h2>
+                    <p className={`mt-3 text-sm leading-7 ${muted}`}>{course.summary} This module guides you through {moduleLessons.join(', ').toLowerCase()}.</p>
+                    <h3 className="mt-5 font-bold">Learning Objectives</h3>
+                    <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-[#59677b]"><li>Define the central ideas clearly.</li><li>Identify the biblical and practical context.</li><li>Explain the purpose of the lesson.</li><li>Apply the lesson in a thoughtful conversation.</li></ul>
+                  </section>
+                  <section className={`${panel} mt-5 p-5`}>
+                    <h2 className="text-lg font-bold text-[#1d3454]">Module Lessons</h2>
+                    {moduleLessons.map((title, index) => <div key={title} className="flex items-center justify-between border-b border-[#eff1f5] py-3 text-sm last:border-0"><button onClick={() => { setLesson(moduleStart + index); setCourseTab('Reading') }} className="text-left font-semibold text-[#526176] hover:text-[#244b7d]">▹ &nbsp; {moduleStart + index + 1}. {title}</button><span className={`text-xs ${muted}`}>Lesson {moduleStart + index + 1}</span></div>)}
+                    <button className={`${button} mt-4`} onClick={() => setCourseTab('Video')}>Start Learning <Icon name="arrow" size={16} /></button>
+                  </section>
+                </>
+              )}
+
+              {courseTab === 'Video' && (
+                <section className={`${panel} p-5`}>
+                  <h2 className="text-lg font-bold">Video Lesson</h2>
+                  <p className={`mt-2 text-sm ${muted}`}>Watch the instructional video for this module.</p>
+                  <video className="mt-4 max-h-[460px] w-full rounded-xl bg-[#101827]" controls preload="metadata" src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4">Your browser does not support HTML video.</video>
+                  <p className="mt-3 text-xs text-[#8490a0]">Sample demonstration video. Replace the source with your uploaded course video or video URL.</p>
+                  <div className="mt-5 flex justify-between"><button className={lightButton} onClick={() => setCourseTab('Overview')}>Overview</button><button className={button} onClick={() => setCourseTab('Reading')}>Continue to Reading <Icon name="arrow" size={16} /></button></div>
+                </section>
+              )}
+
+              {courseTab === 'Reading' && (
+                <section className={`${panel} p-5 sm:p-7`}>
+                  <p className={`text-xs font-bold tracking-[.12em] ${muted}`}>READING MATERIAL · MODULE {courseModule + 1}</p>
+                  <h2 className="mt-3 text-2xl font-bold">{moduleTitle}</h2>
+                  <p className={`mt-4 text-sm leading-7 ${muted}`}>{course.summary} In this lesson, you will consider <strong>{course.lessons[lesson] ?? course.lessons[moduleStart]}</strong> through the lens of {course.category.toLowerCase()}.</p>
+                  <h3 className="mt-6 font-bold">1. The central idea</h3>
+                  <p className={`mt-2 text-sm leading-7 ${muted}`}>Begin by identifying the question, the main claim, and the evidence or explanation offered. A careful summary should preserve the meaning of the source without adding conclusions that are not supported.</p>
+                  <h3 className="mt-6 font-bold">2. Context and reflection</h3>
+                  <p className={`mt-2 text-sm leading-7 ${muted}`}>Study the topic in context, compare it with related course material, and consider how it changes the way you understand the subject or communicate the faith.</p>
+                  <blockquote className="my-6 border-l-3 border-[#d59d3e] bg-[#f8f9fc] px-5 py-4 text-sm leading-7 text-[#344761]">“Always be prepared to give an answer to everyone who asks you to give the reason for the hope that you have.”<br /><strong>— 1 Peter 3:15</strong></blockquote>
+                  <h3 className="font-bold">3. Key concepts</h3>
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-[#59677b]"><li>Explain the central idea clearly.</li><li>Use evidence with care and fairness.</li><li>Respond to questions with humility.</li><li>Apply the lesson in a real situation.</li></ul>
+                  <div className="mt-6 flex justify-between"><button className={lightButton} onClick={() => setCourseTab('Video')}>Video</button><button className={button} onClick={() => setCourseTab('Slides')}>View Presentation <Icon name="arrow" size={16} /></button></div>
+                </section>
+              )}
+
+              {courseTab === 'Slides' && (
+                <section className={`${panel} p-5`}>
+                  <p className={`text-xs font-bold tracking-[.12em] ${muted}`}>PRESENTATION VIEWER</p>
+                  <h2 className="mt-2 text-lg font-bold">Module Presentation</h2>
+                  <div className="mt-4 flex min-h-[390px] flex-col justify-center rounded-xl bg-gradient-to-br from-[#172b4d] to-[#284b78] p-7 text-white sm:p-11">
+                    <p className="text-xs font-bold tracking-[.18em] text-[#e5b65f]">PRO TRUTH ACADEMY · {courseSlide + 1} / {courseSlides.length}</p>
+                    <h2 className="mt-4 text-3xl font-bold">{courseSlides[courseSlide].title}</h2>
+                    <h3 className="mt-2 text-lg font-normal text-[#d9e3f0]">{courseSlides[courseSlide].subtitle}</h3>
+                    <p className="mt-4 max-w-3xl text-sm leading-7 text-[#e0e8f2]">{courseSlides[courseSlide].body}</p>
+                    <ul className="mt-3 space-y-2 text-sm text-[#f0f4fa]">{courseSlides[courseSlide].points.map(point => <li key={point}>• {point}</li>)}</ul>
+                    <p className="mt-6 text-sm text-[#e5b65f]">{courseSlides[courseSlide].reference}</p>
+                  </div>
+                  <div className="mt-5 flex items-center justify-between gap-3"><button className={lightButton} disabled={courseSlide === 0} onClick={() => setCourseSlide(index => index - 1)}>Previous</button><span className={`text-xs ${muted}`}>Slide {courseSlide + 1} of {courseSlides.length}</span><button className={button} disabled={courseSlide === courseSlides.length - 1} onClick={() => setCourseSlide(index => index + 1)}>Next <Icon name="arrow" size={16} /></button></div>
+                  <div className="mt-5"><Progress value={((courseSlide + 1) / courseSlides.length) * 100} /></div>
+                  <button className={`${button} mt-5`} onClick={() => setCourseTab('Quiz')}>Take Module Assessment</button>
+                </section>
+              )}
+
+              {courseTab === 'Quiz' && (
+                <section className={`${panel} p-5 sm:p-7`}>
+                  <p className={`text-xs font-bold tracking-[.12em] ${muted}`}>MODULE ASSESSMENT</p>
+                  <h2 className="mt-2 text-lg font-bold">Knowledge Check</h2>
+                  <p className={`mt-2 text-sm ${muted}`}>Answer the following questions to evaluate your understanding of this module.</p>
+                  {courseQuestions.map((question, questionIndex) => (
+                    <div key={question.question} className="border-b border-[#edf0f4] py-5 last:border-0">
+                      <h3 className="text-sm font-bold leading-6">{questionIndex + 1}. {question.question}</h3>
+                      {question.options.map((option, optionIndex) => {
+                        const selected = courseAnswers[questionIndex] === optionIndex
+                        const correct = question.answer === optionIndex
+                        const optionState = courseQuizSubmitted && correct ? 'border-[#31966a] bg-[#effaf4]' : courseQuizSubmitted && selected && !correct ? 'border-[#d96b6b] bg-[#fff2f2]' : 'border-[#e5e9ef] hover:bg-[#f5f8fc]'
+                        return <label key={option} className={`mt-2 flex items-center gap-2.5 rounded-lg border px-3 py-3 text-sm ${optionState}`}><input type="radio" name={`course-question-${questionIndex}`} checked={selected} disabled={courseQuizSubmitted} onChange={() => setCourseAnswers(previous => ({ ...previous, [questionIndex]: optionIndex }))} />{option}{courseQuizSubmitted && correct ? ' ✓' : ''}</label>
+                      })}
+                      {courseQuizSubmitted && <p className="mt-2 text-xs leading-5 text-[#397d5d]">{courseAnswers[questionIndex] === question.answer ? 'Correct!' : 'Incorrect.'} {question.explanation}</p>}
+                    </div>
+                  ))}
+                  {!courseQuizSubmitted
+                    ? <button className={button} disabled={Object.keys(courseAnswers).length !== courseQuestions.length} onClick={() => setCourseQuizSubmitted(true)}>Submit Answers</button>
+                    : <><div className="mt-2 rounded-xl bg-[#edf7f0] p-4 text-[#28734c]"><strong>Your Score: {courseScore} / {courseQuestions.length}</strong><p className="mt-1 text-sm">{Math.round(courseScore / courseQuestions.length * 100)}% correct answers.</p></div><button className={`${lightButton} mt-4`} onClick={() => { setCourseAnswers({}); setCourseQuizSubmitted(false) }}>Retake Assessment</button></>}
+                </section>
+              )}
+            </div>
+          </div>
+        </>
+      )
     }
     if (page === 'Discussions') return <>{heading(page, 'Ask questions and share ideas with your learning community.', hasPermission('discussion:create') && <button className={button} onClick={() => setModal({ kind: 'discussion' })}><Icon name="plus" size={18} /> New discussion</button>)}<div className={panel}>{discussions.map((item, index) => row(item.title, `${item.author} · ${item.replies.length} replies`, <button className={link} onClick={() => setModal({ kind: 'thread', index })}>Read discussion <Icon name="chevron" size={16} /></button>, 'chat'))}</div></>
     if (page === 'Question Bank') {

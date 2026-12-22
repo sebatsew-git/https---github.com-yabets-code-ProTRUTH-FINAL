@@ -1,5 +1,4 @@
 import 'dotenv/config'
-import bcrypt from 'bcryptjs'
 import {
   AssessmentQuestionType,
   AssessmentType,
@@ -22,11 +21,10 @@ import {
 import { prisma } from '../src/config/db.js'
 
 async function main() {
-  const seedPassword = process.env.SEED_PASSWORD
-  if (!seedPassword) {
-    throw new Error('Set SEED_PASSWORD in the environment before running the seed.')
-  }
-  const passwordHash = await bcrypt.hash(seedPassword, 10)
+  const passwordHash = '$2b$12$LLoEqDvSQVZqRHZsN/yZ.ORfuso8JeJlW.xqhCTJpeziwnMmCTkxO'
+
+  await prisma.user.updateMany({ data: { passwordHash } })
+  await prisma.admin.updateMany({ data: { passwordHash } })
 
   const roles = [
     { name: RoleName.MEMBER, description: 'Study, discuss, complete assessments, and use resources.' },

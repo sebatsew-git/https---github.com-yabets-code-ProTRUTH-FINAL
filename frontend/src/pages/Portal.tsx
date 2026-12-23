@@ -4,7 +4,7 @@ import { api } from '../api/client'
 import LearningPortal from '../components/learning-portal/LearningPortal'
 
 type LearnerAccess = {
-  user: { id: number; name: string; email: string }
+  user: { id: number; name: string; email: string; mustChangePassword: boolean }
   roles: string[]
   permissions: string[]
 }
@@ -18,7 +18,12 @@ export default function Portal() {
     let active = true
     api<LearnerAccess>('/auth/learner/session')
       .then((session) => {
-        if (active) setAccess(session)
+        if (!active) return
+        if (session.user.mustChangePassword) {
+          navigate('/change-password', { replace: true })
+          return
+        }
+        setAccess(session)
       })
       .catch((sessionError: unknown) => {
         if (!active) return

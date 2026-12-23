@@ -5,11 +5,12 @@ import type { Request, Response } from 'express'
 import { prisma } from '../config/db.js'
 import { inMemoryUpload } from '../middleware/upload.js'
 import { validateUpload } from '../middleware/upload-validation.js'
-import { requireLearnerAuth } from '../middleware/auth.js'
+import { requireLearnerAuth, requirePasswordChangeComplete } from '../middleware/auth.js'
 import { getLearnerAccess } from '../services/learner-access.js'
 
 export const uploadsRouter = Router()
 uploadsRouter.use(requireLearnerAuth)
+uploadsRouter.use(requirePasswordChangeComplete)
 
 const uploadPolicies: Record<FileUploadPurpose, { role: RoleName; permissions: string[] }> = {
   [FileUploadPurpose.MEMBER_SUBMISSION]: {

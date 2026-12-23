@@ -4,7 +4,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("postgres://81398cc983b8f72c70e3e6955f9e1469bdd85e9d11ee9f68083548b16f396ed7:sk_J4OLY-dnLfHktxNcogWkc@db.prisma.io:5432/postgres?sslmode=require")
+  url      = env("DATABASE_URL")
 }
 
 model Admin {
@@ -202,6 +202,7 @@ model User {
   name            String
   email           String                @unique
   passwordHash    String?               @map("password_hash")
+  mustChangePassword Boolean             @default(false) @map("must_change_password")
   status          UserStatus            @default(ACTIVE)
   createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   roles           UserRole[]

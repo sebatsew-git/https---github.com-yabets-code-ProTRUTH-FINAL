@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 
-type LearnerSession = { user: { id: number; name: string; email: string } }
+type LearnerSession = { user: { id: number; name: string; email: string; mustChangePassword: boolean } }
 
 export default function Login() {
   const navigate = useNavigate()
@@ -16,14 +16,14 @@ export default function Login() {
     setBusy(true)
     const form = new FormData(event.currentTarget)
     try {
-      await api<LearnerSession>('/auth/learner/login', {
+      const session = await api<LearnerSession>('/auth/learner/login', {
         method: 'POST',
         body: JSON.stringify({
           email: form.get('email'),
           password: form.get('password'),
         }),
       })
-      navigate('/portal')
+      navigate(session.user.mustChangePassword ? '/change-password' : '/portal', { replace: true })
     } catch (requestError: unknown) {
       setError(requestError instanceof Error ? requestError.message : 'Login failed.')
     } finally {

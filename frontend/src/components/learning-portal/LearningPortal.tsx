@@ -34,7 +34,7 @@ const courses = [
 ]
 type Course = typeof courses[number]
 type LearnerAccess = {
-  user: { id: number; name: string; email: string }
+  user: { id: number; name: string; email: string; mustChangePassword: boolean }
   roles: string[]
   permissions: string[]
 }
@@ -127,7 +127,7 @@ export default function LearningPortal({ initialTime, access }: { initialTime: n
     if (alternatives) return alternatives.some(hasPermission)
     const required = pagePermissions[title]
     if (required) return hasPermission(required)
-    if (title === 'My Profile' || title === 'Notifications') return true
+    if (title === 'My Profile' || title === 'Notifications' || title === 'Change password') return true
     const item = [...nav, ...staffNav, ...adminNav, ...filesNav].find(({ title: itemTitle }) => itemTitle === title)
     return Boolean(item && canAccessItem(item))
   }
@@ -515,7 +515,7 @@ export default function LearningPortal({ initialTime, access }: { initialTime: n
       const item = events[index]
       return <Dialog title="Delete service event?" close={close}><p className="leading-7">This removes <strong>{item.title}</strong> from the delivered calendar/services list.</p><div className="mt-5 flex flex-wrap gap-2"><button className={lightButton} onClick={close}>Cancel</button><button className="inline-flex min-h-11 items-center rounded-lg bg-[#a33a3a] px-4 text-sm font-bold text-white" onClick={() => { setCustomEvents(previous => previous.filter(event => event.title !== item.title)); close(); notify('Service event deleted.'); }}>Delete event</button></div></Dialog>
     }
-    if (modal.kind === 'account') return <Dialog title="Your account" close={close}><p className="font-semibold">{name}</p><p className={`mt-1 text-sm ${muted}`}>{email}</p><p className={`mt-3 text-sm ${muted}`}>Assigned roles: {roleLabel}</p><button className={`${lightButton} mt-4`} onClick={() => { close(); go('My Profile') }}>My profile</button><button className={`${lightButton} mt-2 w-full`} onClick={() => void logout()}>Sign out</button></Dialog>
+    if (modal.kind === 'account') return <Dialog title="Your account" close={close}><p className="font-semibold">{name}</p><p className={`mt-1 text-sm ${muted}`}>{email}</p><p className={`mt-3 text-sm ${muted}`}>Assigned roles: {roleLabel}</p><button className={`${lightButton} mt-4`} onClick={() => { close(); go('My Profile') }}>My profile</button><button className={`${lightButton} mt-2 w-full`} onClick={() => { close(); navigate('/change-password') }}>Change password</button><button className={`${lightButton} mt-2 w-full`} onClick={() => void logout()}>Sign out</button></Dialog>
     if (modal.kind === 'thread') {
       const item = discussions[index]
       return <Dialog title={item.title} close={close}><p className={`text-sm ${muted}`}>{item.author}</p><p className="my-3">{item.body}</p><div className="mb-4 space-y-2">{item.replies.map((reply, i) => <p key={i} className="rounded-lg bg-[#f0f3f8] p-3 text-sm">{reply}</p>)}</div>{hasPermission('discussion:create') && <form className="grid gap-3" onSubmit={event => { event.preventDefault(); const data = new FormData(event.currentTarget); setDiscussions(discussions.map((entry, i) => i === index ? { ...entry, replies: [...entry.replies, `${name}: ${String(data.get('reply')).trim()}`] } : entry)); event.currentTarget.reset(); notify('Reply posted.') }}><label className="grid gap-2 text-sm font-bold">Your reply<textarea name="reply" className={field} rows={3} required /></label><button className={`${button} justify-self-start`}>Post reply</button></form>}</Dialog>

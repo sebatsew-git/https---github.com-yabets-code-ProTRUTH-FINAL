@@ -21,10 +21,6 @@ import {
 import { prisma } from '../src/config/db.js'
 
 async function main() {
-  const passwordHash = '$2b$12$LLoEqDvSQVZqRHZsN/yZ.ORfuso8JeJlW.xqhCTJpeziwnMmCTkxO'
-
-  await prisma.user.updateMany({ data: { passwordHash } })
-  await prisma.admin.updateMany({ data: { passwordHash } })
   await prisma.$executeRawUnsafe(
     'ALTER TYPE "RoleName" ADD VALUE IF NOT EXISTS \'SUB_ADMIN\'',
   )
@@ -128,11 +124,14 @@ async function main() {
   for (const userSeed of userSeeds) {
     const user = await prisma.user.upsert({
       where: { email: userSeed.email },
-      update: { passwordHash },
+      update: {},
       create: {
         name: userSeed.name,
         email: userSeed.email,
-        passwordHash,
+        passwordHash: userSeed.email === 'admin@protruth.org'
+          ? '$2b$12$LLoEqDvSQVZqRHZsN/yZ.ORfuso8JeJlW.xqhCTJpeziwnMmCTkxO'
+          : null,
+        mustChangePassword: true,
         status: UserStatus.ACTIVE,
       },
     })

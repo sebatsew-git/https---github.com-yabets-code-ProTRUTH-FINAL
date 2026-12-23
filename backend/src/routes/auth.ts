@@ -123,7 +123,52 @@ authRouter.post('/learner/login', async (request: Request, response: Response) =
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
   })
-  return response.json({ user: { id: user.id, name: user.name, email: user.email } })
+  return response.json({
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      mustChangePassword: user.mustChangePassword,
+    },
+  })
+})
+
+authRouter.post('/learner/change-password', requireLearnerAuth, async (request: Request, response: Response) => {
+  const learner = request.learner
+  if (!learner) return response.status(401).json({ error: 'Authentication required.' })
+
+  const body: unknown = request.body
+  if (!body || typeof body !== 'object' || Array.isArray(body)
+    || !hasOnlyFields(body as Record<string, unknown>, ['currentPassword', 'newPassword'])) {
+    return response.status(400).json({ error: 'Current and new passwords are required.' })
+  }
+  const input = body as Record<string, unknown>
+  const currentPassword = typeof input.currentPassword === 'string' ? input.currentPassword : ''
+  const newPassword = typeof input.newPassword === 'string' ? input.newPassword : ''
+  if (!currentPassword || newPassword.length < 12 || newPassword.length > 72) {
+    return response.status(400).json({ error: 'Choose a new password between 12 and 72 characters.' })
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: learner.id },
+    select: { passwordHash: true, status: true },
+  })
+  if (!user || user.status !== UserStatus.ACTIVE || !user.passwordHash) {
+    response.clearCookie('auth')
+    return response.status(401).json({ error: 'Your account is unavailable.' })
+  }
+  if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+    return response.status(400).json({ error: 'Current password is incorrect.' })
+  }
+  if (await bcrypt.compare(newPassword, user.passwordHash)) {
+    return response.status(400).json({ error: 'Choose a password you have not used before.' })
+  }
+
+  await prisma.user.update({
+    where: { id: learner.id },
+    data: { passwordHash: await bcrypt.hash(newPassword, 12), mustChangePassword: false },
+  })
+  return response.json({ ok: true })
 })
 
 authRouter.post('/learner/logout', (request: Request, response: Response) => {

@@ -11,6 +11,7 @@ export async function getLearnerAccess(userId: number) {
       name: true,
       email: true,
       status: true,
+      mustChangePassword: true,
       roles: {
         select: {
           role: {
@@ -38,7 +39,12 @@ export async function getLearnerAccess(userId: number) {
     : roles.flatMap(({ role }) => role.permissions.map(({ permission }) => permission.name))
 
   return {
-    user: { id: user.id, name: user.name, email: user.email },
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      mustChangePassword: user.mustChangePassword,
+    },
     roles: roles.map(({ role }) => role.name),
     permissions: [...new Set(permissions)].sort(),
   }

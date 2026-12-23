@@ -1,8 +1,10 @@
 import { RoleName, UserStatus } from '@prisma/client'
+import { randomBytes } from 'node:crypto'
+import bcrypt from 'bcryptjs'
 import { Router } from 'express'
 import type { Request, Response } from 'express'
 import { prisma } from '../config/db.js'
-import { requireLearnerAuth } from '../middleware/auth.js'
+import { requireLearnerAuth, requirePasswordChangeComplete } from '../middleware/auth.js'
 import { getLearnerAccess, MAIN_ADMIN_EMAIL } from '../services/learner-access.js'
 
 const regularRoles: RoleName[] = [
@@ -25,6 +27,7 @@ class RoleManagementError extends Error {
 
 export const roleManagementRouter = Router()
 roleManagementRouter.use(requireLearnerAuth)
+roleManagementRouter.use(requirePasswordChangeComplete)
 
 async function getManager(request: Request, response: Response): Promise<Manager | null> {
   const learner = request.learner
@@ -106,6 +109,7 @@ roleManagementRouter.get('/users', async (request: Request, response: Response) 
       name: true,
       email: true,
       status: true,
+      mustChangePassword: true,
       roles: { select: { role: { select: { name: true } } } },
     },
     orderBy: [{ name: 'asc' }, { email: 'asc' }],
@@ -117,6 +121,7 @@ roleManagementRouter.get('/users', async (request: Request, response: Response) 
       name: user.name,
       email: user.email,
       status: user.status,
+      mustChangePassword: user.mustChangePassword,
       roles: user.roles.map(({ role }) => role.name),
     })),
     assignableRoles: manager.isMainAdmin
@@ -201,6 +206,7 @@ roleManagementRouter.put('/users/:id/roles', async (request: Request, response: 
           name: true,
           email: true,
           status: true,
+          mustChangePassword: true,
           roles: { select: { role: { select: { name: true } } } },
         },
       })
@@ -212,6 +218,7 @@ roleManagementRouter.put('/users/:id/roles', async (request: Request, response: 
         name: user.name,
         email: user.email,
         status: user.status,
+        mustChangePassword: user.mustChangePassword,
         roles: user.roles.map(({ role }) => role.name),
       },
     })
@@ -265,4 +272,45 @@ roleManagementRouter.put('/users/:id/status', async (request: Request, response:
 
   await prisma.user.update({ where: { id: userId }, data: { status } })
   return response.json({ ok: true, status })
+})
+
+roleManagementRouter.post('/users/:id/temporary-password', async (request: Request, response: Response) => {
+  const manager = await getManager(request, response)
+  if (!manager) return
+
+  const userId = parseUserId(Array.isArray(request.params.id) ? '' : request.params.id)
+  if (userId === null) return response.status(400).json({ error: 'A valid user ID is required.' })
+
+  const target = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      email: true,
+      status: true,
+      roles: { select: { role: { select: { name: true } } } },
+    },
+  })
+  if (!target) return response.status(404).json({ error: 'User not found.' })
+
+  const targetIsMainAdmin = target.email.toLowerCase() === MAIN_ADMIN_EMAIL
+    || target.roles.some(({ role }) => role.name === RoleName.ADMINISTRATOR)
+  if (targetIsMainAdmin) {
+    return response.status(403).json({ error: 'The main administrator account is protected.' })
+  }
+  if (target.roles.some(({ role }) => role.name === RoleName.SUB_ADMIN) && !manager.isMainAdmin) {
+    return response.status(403).json({ error: 'Only the main administrator can reset the sub-administrator password.' })
+  }
+  if (target.status !== UserStatus.ACTIVE) {
+    return response.status(409).json({ error: 'Activate this account before issuing a temporary password.' })
+  }
+
+  const temporaryPassword = randomBytes(18).toString('base64url')
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      passwordHash: await bcrypt.hash(temporaryPassword, 12),
+      mustChangePassword: true,
+    },
+  })
+  response.setHeader('Cache-Control', 'no-store')
+  return response.json({ temporaryPassword })
 })

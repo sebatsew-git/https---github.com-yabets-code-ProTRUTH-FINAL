@@ -6,6 +6,7 @@ type ManagedUser = {
   name: string
   email: string
   status: 'ACTIVE' | 'INACTIVE'
+  mustChangePassword: boolean
   roles: string[]
 }
 
@@ -32,6 +33,7 @@ export default function RoleManagement() {
   const [mainAdminEmail, setMainAdminEmail] = useState('')
   const [loading, setLoading] = useState(true)
   const [savingId, setSavingId] = useState<number | null>(null)
+  const [temporaryPasswords, setTemporaryPasswords] = useState<Record<number, string>>({})
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
 
@@ -106,6 +108,29 @@ export default function RoleManagement() {
     }
   }
 
+  async function issueTemporaryPassword(user: ManagedUser) {
+    setSavingId(user.id)
+    setError('')
+    setMessage('')
+    setTemporaryPasswords(previous => {
+      const next = { ...previous }
+      delete next[user.id]
+      return next
+    })
+    try {
+      const result = await api<{ temporaryPassword: string }>(`/role-management/users/${user.id}/temporary-password`, {
+        method: 'POST',
+      })
+      setTemporaryPasswords(previous => ({ ...previous, [user.id]: result.temporaryPassword }))
+      setUsers(previous => previous.map(item => item.id === user.id ? { ...item, mustChangePassword: true } : item))
+      setMessage(`A one-time temporary password was issued for ${user.name}.`)
+    } catch (requestError: unknown) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not issue a temporary password.')
+    } finally {
+      setSavingId(null)
+    }
+  }
+
   if (loading) return <p role="status" className="rounded-xl border border-[#e5e7ec] bg-white p-5 text-sm text-[#536077]">Loading client accounts…</p>
 
   return (
@@ -142,6 +167,7 @@ export default function RoleManagement() {
                     ? user.roles.map(role => <span key={role} className="rounded-md bg-[#edf2f8] px-2.5 py-1 text-xs font-bold text-[#294765]">{roleLabel(role)}</span>)
                     : <span className="text-xs text-[#68758a]">No roles assigned</span>}
                   <span className={`rounded-md px-2.5 py-1 text-xs font-bold ${user.status === 'ACTIVE' ? 'bg-green-50 text-green-800' : 'bg-[#f1f2f5] text-[#596273]'}`}>{roleLabel(user.status)}</span>
+                  {user.mustChangePassword && <span className="rounded-md bg-[#fff4dc] px-2.5 py-1 text-xs font-bold text-[#82520e]">Password change required</span>}
                   {isMainAccount && <span className="rounded-md bg-[#fff4dc] px-2.5 py-1 text-xs font-bold text-[#82520e]">Protected main account</span>}
                   {isSubAdmin && <span className="rounded-md bg-[#fff4dc] px-2.5 py-1 text-xs font-bold text-[#82520e]">Sub-administrator</span>}
                 </div>
@@ -159,6 +185,23 @@ export default function RoleManagement() {
               </p>
             ) : (
               <>
+              <div className="mt-4 rounded-lg border border-[#e5e7ec] bg-[#f8fafc] p-3">
+                <p className="text-sm font-semibold">Client sign-in</p>
+                <p className="mt-1 text-xs leading-5 text-[#536077]">
+                  Issue a unique temporary password. The client must change it before using the learning portal.
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <button className={lightButton} type="button" disabled={savingId === user.id || user.status !== 'ACTIVE'} onClick={() => void issueTemporaryPassword(user)}>
+                    {savingId === user.id ? 'Issuing…' : user.mustChangePassword ? 'Issue new temporary password' : 'Issue temporary password'}
+                  </button>
+                  {temporaryPasswords[user.id] && (
+                    <code className="select-all rounded-md border border-[#dce1e9] bg-white px-3 py-2 text-sm font-bold tracking-wide text-[#182b47]">
+                      {temporaryPasswords[user.id]}
+                    </code>
+                  )}
+                </div>
+                {temporaryPasswords[user.id] && <p className="mt-2 text-xs text-[#82520e]">Shown only in this screen. Share it directly with the client; issuing another password will invalidate this one.</p>}
+              </div>
                 <fieldset className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   <legend className="mb-2 text-sm font-semibold">Assignable roles · {isMainAdmin ? 'including the sub-administrator seat' : 'up to 3 per client'}</legend>
                   {assignableRoles.map(role => {

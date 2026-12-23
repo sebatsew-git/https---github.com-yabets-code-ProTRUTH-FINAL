@@ -1,5 +1,7 @@
 import jwt from 'jsonwebtoken'
 import type { Request, Response, NextFunction } from 'express'
+import { UserStatus } from '@prisma/client'
+import { prisma } from '../config/db.js'
 
 export function requireAuth(request: Request, response: Response, next: NextFunction): void {
   const token = request.cookies?.auth
@@ -41,4 +43,31 @@ export function requireLearnerAuth(request: Request, response: Response, next: N
   } catch {
     response.status(401).json({ error: 'Your session has expired.' })
   }
+}
+
+export async function requirePasswordChangeComplete(
+  request: Request,
+  response: Response,
+  next: NextFunction,
+): Promise<void> {
+  const learner = request.learner
+  if (!learner) {
+    response.status(401).json({ error: 'Authentication required.' })
+    return
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: learner.id },
+    select: { status: true, mustChangePassword: true },
+  })
+  if (!user || user.status !== UserStatus.ACTIVE) {
+    response.clearCookie('auth')
+    response.status(401).json({ error: 'Your account is unavailable.' })
+    return
+  }
+  if (user.mustChangePassword) {
+    response.status(403).json({ error: 'Change your temporary password before continuing.' })
+    return
+  }
+  next()
 }

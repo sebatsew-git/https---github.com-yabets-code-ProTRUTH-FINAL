@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser'
 import cors from 'cors'
 import multer from 'multer'
 import type { ErrorRequestHandler } from 'express'
-import { initializeDatabase } from './config/db.js'
+import service from '../service.mjs'
 import { authRouter } from './routes/auth.js'
 import { adminsRouter } from './routes/admins.js'
 import { foldersRouter } from './routes/folders.js'
@@ -15,7 +15,7 @@ import { uploadsRouter } from './routes/uploads.js'
 import { roleManagementRouter } from './routes/role-management.js'
 
 const app = express()
-const port = Number(process.env.PORT || 4000)
+const port = service.port()
 
 app.use(cors({ origin: true, credentials: true }))
 app.use(express.json({ limit: '36kb' }))
@@ -37,8 +37,7 @@ app.get('/api/health', (request, response) => {
   })
 })
 
-const errorHandler: ErrorRequestHandler = (error, request, response, next) => {
-  if (response.headersSent) return next(error)
+const errorHandler: ErrorRequestHandler = (error, request, response, next) => {  if (response.headersSent) return next(error)
   if (error instanceof multer.MulterError) {
     const uploadLimit = request.originalUrl.startsWith('/api/uploads') ? '5 MB' : '10 MB'
     const message = error.code === 'LIMIT_FILE_SIZE'
@@ -53,13 +52,15 @@ const errorHandler: ErrorRequestHandler = (error, request, response, next) => {
 }
 app.use(errorHandler)
 
-initializeDatabase()
-  .catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : String(error)
-    console.error('Database initialization failed:', message)
+const publicDir = path.resolve(import.meta.dirname, '..', 'public')
+app.use(express.static(publicDir))
+app.use((request, response, next) => {
+  if (request.method !== 'GET') return next()
+  response.sendFile(path.join(publicDir, 'index.html'), (error) => {
+    if (error) next()
   })
-  .finally(() => {
-    app.listen(port, '0.0.0.0', () => {
-      console.log(`Pro TRUTH LMS API listening on http://0.0.0.0:${port}`)
-    })
-  })
+})
+
+app.listen(port, '0.0.0.0', () => {
+  console.log(`Pro TRUTH LMS listening on http://0.0.0.0:${port}`)
+})

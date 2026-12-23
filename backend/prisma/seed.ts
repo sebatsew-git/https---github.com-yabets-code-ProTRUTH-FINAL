@@ -18,6 +18,7 @@ import {
   RoleName,
   UserStatus,
 } from '@prisma/client'
+import bcrypt from 'bcryptjs'
 import { prisma } from '../src/config/db.js'
 
 async function main() {
@@ -114,6 +115,14 @@ async function main() {
     { name: 'David Member', email: 'david@protruth.org', role: RoleName.MEMBER },
     { name: 'Sarah Member', email: 'sarah@protruth.org', role: RoleName.MEMBER },
   ]
+  // Shared first-login credential for accounts created by the initial seed.
+  // Only store a bcrypt hash; existing accounts keep credentials on reseed.
+  const initialPasswordHash = await bcrypt.hash('proTRUTH2026', 12)
+  await prisma.admin.upsert({
+    where: { email: 'admin@protruth.org' },
+    update: {},
+    create: { email: 'admin@protruth.org', passwordHash: initialPasswordHash },
+  })
   const users = new Map<string, { id: number }>()
   const getUser = (email: string) => {
     const user = users.get(email)
@@ -128,9 +137,7 @@ async function main() {
       create: {
         name: userSeed.name,
         email: userSeed.email,
-        passwordHash: userSeed.email === 'admin@protruth.org'
-          ? '$2b$12$LLoEqDvSQVZqRHZsN/yZ.ORfuso8JeJlW.xqhCTJpeziwnMmCTkxO'
-          : null,
+        passwordHash: initialPasswordHash,
         mustChangePassword: true,
         status: UserStatus.ACTIVE,
       },

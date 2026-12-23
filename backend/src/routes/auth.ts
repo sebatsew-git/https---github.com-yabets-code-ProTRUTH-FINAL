@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken'
 import { RoleName, UserStatus } from '../models/enums.js'
 import { prisma } from '../config/db.js'
 import { jwtSecret } from '../config/app-config.js'
+import { withPrismaRetry } from '../lib/prismaRetry.js'
 import { requireLearnerAuth } from '../middleware/auth.js'
 import { Admin } from '../models/Admin.js'
 import { getLearnerAccess } from '../services/learner-access.js'
@@ -65,6 +66,9 @@ authRouter.post('/signup', async (request: Request, response: Response) => {
   if (!secret) return response.status(503).json({ error: 'Server authentication is not configured.' })
 
   const memberRole = await prisma.orm.public.Role.where({ name: RoleName.MEMBER }).first()
+  const memberRole = await withPrismaRetry(() =>
+    prisma.role.findUnique({ where: { name: RoleName.MEMBER } }),
+  )
   if (!memberRole) {
     return response.status(503).json({ error: 'Learner registration is not configured on this server.' })
   }

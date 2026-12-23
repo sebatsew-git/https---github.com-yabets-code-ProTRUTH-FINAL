@@ -28,3 +28,6 @@ backend/uploads/*
 /generated/prisma
 .prisma-composer/
 .alchemy/
+
+.vercel
+.env*

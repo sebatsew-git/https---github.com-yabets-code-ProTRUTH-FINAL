@@ -29,6 +29,13 @@ app.use('/api/tags', tagsRouter)
 app.use('/api/study-assistant', studyAssistantRouter)
 app.use('/api/uploads', uploadsRouter)
 app.use('/api/role-management', roleManagementRouter)
+app.use(express.static(path.resolve(process.cwd(), 'frontend/dist')))
+app.use((request, response, next) => {
+  if (request.method !== 'GET' || request.path.startsWith('/api/')) return next()
+  response.sendFile(path.resolve(process.cwd(), 'frontend/dist/index.html'), error => {
+    if (error) next(error)
+  })
+})
 
 app.get('/api/health', (request, response) => {
   response.json({
@@ -59,7 +66,11 @@ initializeDatabase()
     console.error('Database initialization failed:', message)
   })
   .finally(() => {
-    app.listen(port, '0.0.0.0', () => {
-      console.log(`Pro TRUTH LMS API listening on http://0.0.0.0:${port}`)
-    })
+    if (!process.env.VERCEL) {
+      app.listen(port, '0.0.0.0', () => {
+        console.log(`Pro TRUTH LMS API listening on http://0.0.0.0:${port}`)
+      })
+    }
   })
+
+export default app

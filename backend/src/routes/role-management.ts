@@ -65,7 +65,7 @@ function selectedRoles(body: unknown, manager: Manager): RoleName[] {
   }
 
   const input = body as Record<string, unknown>
-  if (Object.keys(input).length !== 1 || !Object.hasOwn(input, 'roles')) {
+  if (Object.keys(input).length !== 1 || !Object.prototype.hasOwnProperty.call(input, 'roles')) {
     throw new RoleManagementError(400, 'Only the roles field can be updated.')
   }
   const value = input.roles
@@ -242,7 +242,7 @@ roleManagementRouter.put('/users/:id/status', async (request: Request, response:
     return response.status(400).json({ error: 'Choose a valid account status.' })
   }
   const input = body as Record<string, unknown>
-  if (Object.keys(input).length !== 1 || !Object.hasOwn(input, 'status')) {
+  if (Object.keys(input).length !== 1 || !Object.prototype.hasOwnProperty.call(input, 'status')) {
     return response.status(400).json({ error: 'Only the account status can be updated.' })
   }
   const status = input.status

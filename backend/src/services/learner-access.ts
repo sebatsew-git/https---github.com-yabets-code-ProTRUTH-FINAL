@@ -1,10 +1,11 @@
 import { RoleName, UserStatus } from '@prisma/client'
 import { prisma } from '../config/db.js'
+import { withPrismaRetry } from '../lib/prismaRetry.js'
 
 export const MAIN_ADMIN_EMAIL = 'admin@protruth.org'
 
 export async function getLearnerAccess(userId: number) {
-  const user = await prisma.user.findUnique({
+  const user = await withPrismaRetry(() => prisma.user.findUnique({
     where: { id: userId },
     select: {
       id: true,
@@ -23,7 +24,7 @@ export async function getLearnerAccess(userId: number) {
         },
       },
     },
-  })
+  }))
 
   if (!user || user.status !== UserStatus.ACTIVE) return null
 

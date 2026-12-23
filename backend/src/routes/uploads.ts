@@ -1,7 +1,8 @@
-import { FileUploadPurpose, RoleName } from '@prisma/client'
 import { randomUUID } from 'node:crypto'
 import { Router } from 'express'
 import type { Request, Response } from 'express'
+import { or } from '@prisma/orm-postgres/orm-client'
+import { FileUploadPurpose, RoleName } from '../models/enums.js'
 import { prisma } from '../config/db.js'
 import { inMemoryUpload } from '../middleware/upload.js'
 import { validateUpload } from '../middleware/upload-validation.js'
@@ -75,7 +76,7 @@ function serializeUpload(file: {
   size: number
   createdAt: Date
   ownerId: number
-  owner: { name: string }
+  ownerName: string
 }, currentUserId: number) {
   return {
     id: file.id,
@@ -85,7 +86,7 @@ function serializeUpload(file: {
     mimeType: file.mimeType,
     size: file.size,
     createdAt: file.createdAt,
-    ownerName: file.owner.name,
+    ownerName: file.ownerName,
     isOwner: file.ownerId === currentUserId,
   }
 }
@@ -102,25 +103,21 @@ uploadsRouter.get('/', async (request: Request, response: Response) => {
     visiblePurposes.push(FileUploadPurpose.MEMBER_SUBMISSION)
   }
 
-  const files = await prisma.fileUpload.findMany({
-    where: visiblePurposes.length
-      ? { OR: [{ ownerId: access.user.id }, { purpose: { in: visiblePurposes } }] }
-      : { ownerId: access.user.id },
-    select: {
-      id: true,
-      label: true,
-      purpose: true,
-      originalName: true,
-      mimeType: true,
-      size: true,
-      createdAt: true,
-      ownerId: true,
-      owner: { select: { name: true } },
-    },
-    orderBy: { createdAt: 'desc' },
-  })
+  const files = await prisma.orm.public.FileUpload
+    .select('id', 'label', 'purpose', 'originalName', 'mimeType', 'size', 'createdAt', 'ownerId')
+    .include('owner', (owner) => owner.select('name'))
+    .where((file) => visiblePurposes.length
+      ? or(file.ownerId.eq(access.user.id), file.purpose.in(visiblePurposes))
+      : file.ownerId.eq(access.user.id))
+    .orderBy((file) => file.createdAt.desc())
+    .all()
 
-  response.json({ files: files.map(file => serializeUpload(file, access.user.id)) })
+  response.json({
+    files: files.map(file => serializeUpload({
+      ...file,
+      ownerName: file.owner?.name ?? "",
+    }, access.user.id)),
+  })
 })
 
 async function createUpload(request: Request, response: Response) {
@@ -133,20 +130,29 @@ async function createUpload(request: Request, response: Response) {
   const originalName = file.originalname.replace(/\\/g, '/').split('/').pop()?.slice(0, 255)
   if (!originalName) return response.status(400).json({ error: 'The file name is invalid.' })
 
-  const record = await prisma.fileUpload.create({
-    data: {
-      ownerId: context.userId,
-      purpose: context.purpose,
-      label: request.body.label,
-      originalName,
-      mimeType: file.mimetype,
-      size: file.size,
-      storageKey: randomUUID(),
-      content: Buffer.from(file.buffer),
-    },
-    include: { owner: { select: { name: true } } },
+  const record = await prisma.orm.public.FileUpload.create({
+    ownerId: context.userId,
+    purpose: context.purpose,
+    label: request.body.label,
+    originalName,
+    mimeType: file.mimetype,
+    size: file.size,
+    storageKey: randomUUID(),
+    content: Buffer.from(file.buffer),
   })
-  return response.status(201).json({ file: serializeUpload(record, context.userId) })
+  return response.status(201).json({
+    file: serializeUpload({
+      id: record.id,
+      label: record.label,
+      purpose: record.purpose,
+      originalName: record.originalName,
+      mimeType: record.mimeType,
+      size: record.size,
+      createdAt: record.createdAt,
+      ownerId: record.ownerId,
+      ownerName: context.userName,
+    }, context.userId),
+  })
 }
 
 uploadsRouter.post(
@@ -178,10 +184,10 @@ uploadsRouter.get('/:id/download', async (request: Request<{ id: string }>, resp
   const id = parseUploadId(request.params.id)
   if (id === null) return response.status(400).json({ error: 'A valid file ID is required.' })
 
-  const file = await prisma.fileUpload.findUnique({
-    where: { id },
-    select: { id: true, ownerId: true, purpose: true },
-  })
+  const file = await prisma.orm.public.FileUpload
+    .select('id', 'ownerId', 'purpose')
+    .where({ id })
+    .first()
   if (!file) return response.status(404).json({ error: 'File not found.' })
   const isOwner = file.ownerId === access.user.id
   const isSharedResource = (file.purpose === FileUploadPurpose.CURRICULUM
@@ -202,17 +208,10 @@ uploadsRouter.get('/:id/file', async (request: Request<{ id: string }>, response
   const id = parseUploadId(request.params.id)
   if (id === null) return response.status(400).json({ error: 'A valid file ID is required.' })
 
-  const file = await prisma.fileUpload.findUnique({
-    where: { id },
-    select: {
-      ownerId: true,
-      purpose: true,
-      originalName: true,
-      mimeType: true,
-      size: true,
-      content: true,
-    },
-  })
+  const file = await prisma.orm.public.FileUpload
+    .select('ownerId', 'purpose', 'originalName', 'mimeType', 'size', 'content')
+    .where({ id })
+    .first()
   if (!file) return response.status(404).json({ error: 'File not found.' })
 
   const isOwner = file.ownerId === access.user.id
@@ -240,10 +239,10 @@ uploadsRouter.delete('/:id', async (request: Request<{ id: string }>, response: 
   const id = parseUploadId(request.params.id)
   if (id === null) return response.status(400).json({ error: 'A valid file ID is required.' })
 
-  const file = await prisma.fileUpload.findUnique({
-    where: { id },
-    select: { id: true, ownerId: true },
-  })
+  const file = await prisma.orm.public.FileUpload
+    .select('id', 'ownerId')
+    .where({ id })
+    .first()
   if (!file) return response.status(404).json({ error: 'File not found.' })
   const isPlatformAdmin = access.roles.includes(RoleName.ADMINISTRATOR)
     || access.roles.includes(RoleName.SUB_ADMIN)
@@ -251,6 +250,6 @@ uploadsRouter.delete('/:id', async (request: Request<{ id: string }>, response: 
     return response.status(403).json({ error: 'You can only delete files you uploaded.' })
   }
 
-  await prisma.fileUpload.delete({ where: { id } })
+  await prisma.orm.public.FileUpload.where({ id }).deleteFirst()
   return response.json({ ok: true })
 })

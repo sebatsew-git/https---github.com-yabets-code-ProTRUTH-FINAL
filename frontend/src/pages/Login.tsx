@@ -32,8 +32,8 @@ export default function Login() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md items-center px-4">
-      <form onSubmit={submit} className="grid w-full gap-4 rounded-2xl border border-[#dce1e9] bg-white p-6 shadow">
+    <main className="flex min-h-screen items-center bg-[#07182d] px-4">
+      <form onSubmit={submit} className="mx-auto grid w-full max-w-md gap-4 rounded-2xl border border-[#dce1e9] bg-[#f3f7fb] p-6 shadow-[0_20px_60px_rgba(3,15,29,.28)]">
         <h1 className="text-2xl font-bold">Log in to your learner account</h1>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <label className="grid gap-2 text-sm font-bold">

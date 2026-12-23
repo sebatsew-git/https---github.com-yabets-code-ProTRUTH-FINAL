@@ -9,9 +9,9 @@ export default function Login() {
   const [error, setError] = useState('')
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md items-center px-4">
+    <main className="flex min-h-screen items-center bg-[#07182d] px-4">
       <form
-        className="grid w-full gap-4 rounded-2xl border border-[#dce1e9] bg-white p-6 shadow"
+        className="mx-auto grid w-full max-w-md gap-4 rounded-2xl border border-[#dce1e9] bg-[#f3f7fb] p-6 shadow-[0_20px_60px_rgba(3,15,29,.28)]"
         onSubmit={async (event: FormEvent<HTMLFormElement>) => {
           event.preventDefault()
           setError('')

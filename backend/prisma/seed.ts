@@ -25,6 +25,10 @@ async function main() {
 
   await prisma.user.updateMany({ data: { passwordHash } })
   await prisma.admin.updateMany({ data: { passwordHash } })
+  await prisma.$executeRawUnsafe(
+    'ALTER TYPE "RoleName" ADD VALUE IF NOT EXISTS \'SUB_ADMIN\'',
+  )
+  await prisma.course.deleteMany({})
 
   const roles = [
     { name: RoleName.MEMBER, description: 'Study, discuss, complete assessments, and use resources.' },

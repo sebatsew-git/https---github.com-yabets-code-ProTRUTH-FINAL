@@ -1,4 +1,5 @@
 import { FileUploadPurpose, RoleName } from '@prisma/client'
+import { randomUUID } from 'node:crypto'
 import { Router } from 'express'
 import type { Request, Response } from 'express'
 import { prisma } from '../config/db.js'
@@ -6,7 +7,6 @@ import { inMemoryUpload } from '../middleware/upload.js'
 import { validateUpload } from '../middleware/upload-validation.js'
 import { requireLearnerAuth } from '../middleware/auth.js'
 import { getLearnerAccess } from '../services/learner-access.js'
-import { FileStorageError, StorageService } from '../services/storage.service.js'
 
 export const uploadsRouter = Router()
 uploadsRouter.use(requireLearnerAuth)
@@ -105,7 +105,17 @@ uploadsRouter.get('/', async (request: Request, response: Response) => {
     where: visiblePurposes.length
       ? { OR: [{ ownerId: access.user.id }, { purpose: { in: visiblePurposes } }] }
       : { ownerId: access.user.id },
-    include: { owner: { select: { name: true } } },
+    select: {
+      id: true,
+      label: true,
+      purpose: true,
+      originalName: true,
+      mimeType: true,
+      size: true,
+      createdAt: true,
+      ownerId: true,
+      owner: { select: { name: true } },
+    },
     orderBy: { createdAt: 'desc' },
   })
 
@@ -122,29 +132,20 @@ async function createUpload(request: Request, response: Response) {
   const originalName = file.originalname.replace(/\\/g, '/').split('/').pop()?.slice(0, 255)
   if (!originalName) return response.status(400).json({ error: 'The file name is invalid.' })
 
-  const storageKey = await StorageService.uploadFile(file, context.purpose, context.userId)
-  try {
-    const record = await prisma.fileUpload.create({
-      data: {
-        ownerId: context.userId,
-        purpose: context.purpose,
-        label: request.body.label,
-        originalName,
-        mimeType: file.mimetype,
-        size: file.size,
-        storageKey,
-      },
-      include: { owner: { select: { name: true } } },
-    })
-    return response.status(201).json({ file: serializeUpload(record, context.userId) })
-  } catch (error) {
-    try {
-      await StorageService.deleteFile(storageKey)
-    } catch (cleanupError) {
-      console.error('Could not remove an unrecorded cloud upload.', cleanupError)
-    }
-    throw error
-  }
+  const record = await prisma.fileUpload.create({
+    data: {
+      ownerId: context.userId,
+      purpose: context.purpose,
+      label: request.body.label,
+      originalName,
+      mimeType: file.mimetype,
+      size: file.size,
+      storageKey: randomUUID(),
+      content: Buffer.from(file.buffer),
+    },
+    include: { owner: { select: { name: true } } },
+  })
+  return response.status(201).json({ file: serializeUpload(record, context.userId) })
 }
 
 uploadsRouter.post(
@@ -176,7 +177,41 @@ uploadsRouter.get('/:id/download', async (request: Request<{ id: string }>, resp
   const id = parseUploadId(request.params.id)
   if (id === null) return response.status(400).json({ error: 'A valid file ID is required.' })
 
-  const file = await prisma.fileUpload.findUnique({ where: { id } })
+  const file = await prisma.fileUpload.findUnique({
+    where: { id },
+    select: { id: true, ownerId: true, purpose: true },
+  })
+  if (!file) return response.status(404).json({ error: 'File not found.' })
+  const isOwner = file.ownerId === access.user.id
+  const isSharedResource = (file.purpose === FileUploadPurpose.CURRICULUM
+    || file.purpose === FileUploadPurpose.TEACHING_RESOURCE)
+    && access.permissions.includes('resource:read')
+  const isGraderSubmission = file.purpose === FileUploadPurpose.MEMBER_SUBMISSION
+    && access.permissions.includes('assessment:grade')
+  if (!isOwner && !isSharedResource && !isGraderSubmission) {
+    return response.status(403).json({ error: 'You do not have access to this file.' })
+  }
+  return response.json({ url: `/api/uploads/${id}/file` })
+})
+
+uploadsRouter.get('/:id/file', async (request: Request<{ id: string }>, response: Response) => {
+  const access = await loadAccess(request, response)
+  if (!access) return
+
+  const id = parseUploadId(request.params.id)
+  if (id === null) return response.status(400).json({ error: 'A valid file ID is required.' })
+
+  const file = await prisma.fileUpload.findUnique({
+    where: { id },
+    select: {
+      ownerId: true,
+      purpose: true,
+      originalName: true,
+      mimeType: true,
+      size: true,
+      content: true,
+    },
+  })
   if (!file) return response.status(404).json({ error: 'File not found.' })
 
   const isOwner = file.ownerId === access.user.id
@@ -188,9 +223,13 @@ uploadsRouter.get('/:id/download', async (request: Request<{ id: string }>, resp
   if (!isOwner && !isSharedResource && !isGraderSubmission) {
     return response.status(403).json({ error: 'You do not have access to this file.' })
   }
+  if (!file.content) return response.status(410).json({ error: 'This older file has no PostgreSQL copy. Upload it again to store it in the configured database.' })
 
-  const signedUrl = await StorageService.createSignedDownloadUrl(file.storageKey)
-  return response.json(signedUrl)
+  response.setHeader('Content-Type', file.mimeType)
+  response.setHeader('Content-Length', file.size)
+  response.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(file.originalName)}`)
+  response.setHeader('X-Content-Type-Options', 'nosniff')
+  return response.send(Buffer.from(file.content))
 })
 
 uploadsRouter.delete('/:id', async (request: Request<{ id: string }>, response: Response) => {
@@ -200,7 +239,10 @@ uploadsRouter.delete('/:id', async (request: Request<{ id: string }>, response: 
   const id = parseUploadId(request.params.id)
   if (id === null) return response.status(400).json({ error: 'A valid file ID is required.' })
 
-  const file = await prisma.fileUpload.findUnique({ where: { id } })
+  const file = await prisma.fileUpload.findUnique({
+    where: { id },
+    select: { id: true, ownerId: true },
+  })
   if (!file) return response.status(404).json({ error: 'File not found.' })
   const isPlatformAdmin = access.roles.includes(RoleName.ADMINISTRATOR)
     || access.roles.includes(RoleName.SUB_ADMIN)
@@ -208,14 +250,6 @@ uploadsRouter.delete('/:id', async (request: Request<{ id: string }>, response: 
     return response.status(403).json({ error: 'You can only delete files you uploaded.' })
   }
 
-  try {
-    await StorageService.deleteFile(file.storageKey)
-  } catch (error) {
-    if (error instanceof FileStorageError) {
-      return response.status(503).json({ error: error.publicMessage })
-    }
-    throw error
-  }
   await prisma.fileUpload.delete({ where: { id } })
   return response.json({ ok: true })
 })

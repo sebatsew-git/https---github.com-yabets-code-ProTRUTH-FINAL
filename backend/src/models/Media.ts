@@ -5,6 +5,7 @@ type MediaRecord = {
   filename: string
   mimeType: string
   size: number
+  content: Uint8Array<ArrayBuffer>
   folderId: number | null
 }
 
@@ -14,6 +15,7 @@ type MediaRow = {
   filename: string
   mimeType: string | null
   size: number | null
+  content?: Uint8Array | null
   folderId: number | null
   createdAt: Date
   folder?: { name: string } | null
@@ -23,7 +25,14 @@ type MediaRow = {
 export const Media = {
   async list() {
     const media = await prisma.media.findMany({
-      include: {
+      select: {
+        id: true,
+        alt: true,
+        filename: true,
+        mimeType: true,
+        size: true,
+        folderId: true,
+        createdAt: true,
         folder: { select: { name: true } },
         mediaTags: { include: { tag: { select: { name: true } } } },
       },
@@ -38,21 +47,39 @@ export const Media = {
         filename: record.filename,
         mimeType: record.mimeType,
         size: record.size,
+        content: record.content,
         folderId: record.folderId,
       },
     })
     return { rows: [toDatabaseShape(media)] }
   },
   async remove(id: string) {
-    const media = await prisma.media.findUnique({ where: { id: Number(id) } })
+    const media = await prisma.media.findUnique({
+      where: { id: Number(id) },
+      select: {
+        id: true,
+        alt: true,
+        filename: true,
+        mimeType: true,
+        size: true,
+        folderId: true,
+        createdAt: true,
+      },
+    })
     if (!media) return { rows: [] }
     await prisma.media.delete({ where: { id: media.id } })
     return { rows: [toDatabaseShape(media)] }
   },
+  async findFile(id: number) {
+    return prisma.media.findUnique({
+      where: { id },
+      select: { filename: true, mimeType: true, content: true },
+    })
+  },
 }
 
 function toDatabaseShape({
-  mimeType, folderId, createdAt, folder, mediaTags, ...media
+  mimeType, folderId, createdAt, folder, mediaTags, content, ...media
 }: MediaRow) {
   return {
     ...media,

@@ -24,3 +24,5 @@ backend/uploads/*
 # beside it.
 /.plugins/
 /.opencode-skills/
+
+/generated/prisma

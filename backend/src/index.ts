@@ -13,7 +13,6 @@ import { tagsRouter } from './routes/tags.js'
 import { studyAssistantRouter } from './routes/study-assistant.js'
 import { uploadsRouter } from './routes/uploads.js'
 import { roleManagementRouter } from './routes/role-management.js'
-import { FileStorageError } from './services/storage.service.js'
 
 const app = express()
 const port = Number(process.env.PORT || 4000)
@@ -22,7 +21,6 @@ app.use(cors({ origin: true, credentials: true }))
 app.use(express.json({ limit: '36kb' }))
 app.use(cookieParser())
 app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')))
-
 app.use('/api/auth', authRouter)
 app.use('/api/admins', adminsRouter)
 app.use('/api/folders', foldersRouter)
@@ -33,7 +31,10 @@ app.use('/api/uploads', uploadsRouter)
 app.use('/api/role-management', roleManagementRouter)
 
 app.get('/api/health', (request, response) => {
-  response.json({ ok: true })
+  response.json({
+    ok: true,
+    postgresFileStorageConfigured: Boolean(process.env.DATABASE_URL),
+  })
 })
 
 const errorHandler: ErrorRequestHandler = (error, request, response, next) => {
@@ -46,10 +47,6 @@ const errorHandler: ErrorRequestHandler = (error, request, response, next) => {
         ? 'Use the file field to upload one file.'
         : 'The upload request is invalid.'
     return response.status(400).json({ error: message })
-  }
-  if (error instanceof FileStorageError) {
-    console.error(error)
-    return response.status(503).json({ error: error.publicMessage })
   }
   console.error(error)
   response.status(500).json({ error: 'An unexpected server error occurred.' })

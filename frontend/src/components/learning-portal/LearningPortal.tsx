@@ -478,7 +478,7 @@ export default function LearningPortal({ initialTime, access }: { initialTime: n
     }
     if (page === 'Notifications') return <>{heading(page, 'Updates and reminders for your learning journey.', <button className={lightButton} onClick={() => setRead(notices.map((_, i) => i))}>Mark all as read</button>)}<div className={panel}>{notices.map((item, i) => row(item, read.includes(i) ? 'Read' : 'Unread', !read.includes(i) && <button className={link} onClick={() => setRead([...read, i])}>Mark as read</button>, 'bell'))}</div></>
     if (page === 'My Profile') return <>{heading(page, 'View your account and assigned access.')}<div className={`${panel} max-w-xl p-5`}><div className="flex items-center gap-3"><span className="grid size-12 place-items-center rounded-full bg-[#e9eef6] font-bold">{initials}</span><div><h2 className="text-xl font-bold">{name}</h2><p className={`text-sm ${muted}`}>{email}</p><p className={`text-sm ${muted}`}>Assigned role: {roleLabel}</p></div></div>{hasPermission('progress:read') && <p className={`my-4 text-sm ${muted}`}>{enrolled.length} enrolled · {finished} completed · {overall}% overall progress</p>}</div></>
-    if (page === 'Course Management') return <>{heading(page, 'Review the courses in the learning catalogue.', hasPermission('course:create') && <button className={button} onClick={() => setModal({ kind: 'course' })}>Add course</button>)}<div className={panel}>{catalogue.map(item => row(item.title, `${item.category} · ${item.instructor}`, <button className={link} onClick={() => openCourse(item)}>View course</button>, 'book'))}</div></>
+    if (page === 'Course Management') return <>{heading(page, 'Review, edit, publish, and remove courses in the learning catalogue.', hasPermission('course:create') && <button className={button} onClick={() => setModal({ kind: 'course' })}>Add course</button>)}<div className="grid gap-4 xl:grid-cols-2">{catalogue.map((item, itemIndex) => <article key={item.id} className={`${panel} overflow-hidden`}><div className={`h-2 ${item.theme === 'gold' ? 'bg-[#d69b36]' : item.theme === 'green' ? 'bg-[#47765f]' : 'bg-[#47789f]'}`} /><div className="p-5"><div className="flex items-start justify-between gap-3"><div><Pill>{item.category}</Pill><h2 className="mt-3 text-xl">{item.title}</h2><p className={`mt-1 text-sm ${muted}`}>{item.instructor} · {item.level} · {item.total} lessons</p></div><span className="rounded-full bg-[#edf3fa] px-3 py-1 text-xs font-bold text-[#294765]">Managed</span></div><p className={`mt-4 text-sm leading-6 ${muted}`}>{item.summary}</p><div className="mt-5 flex flex-wrap gap-2"><button className={lightButton} onClick={() => openCourse(item)}>View course</button>{hasPermission('course:update') && <><button className={lightButton} onClick={() => setModal({ kind: 'editCourse', index: itemIndex })}>Edit</button><button className="inline-flex min-h-11 items-center rounded-lg border border-[#e5bebe] bg-white px-4 text-sm font-bold text-[#a33a3a] hover:bg-[#fff5f5]" onClick={() => setModal({ kind: 'deleteCourse', index: itemIndex })}>Delete</button></>}</div></div></article>)}</div></>
     if (page === 'Curriculum Management') return <><div className="-mx-4 -mt-5 sm:-mx-7 sm:-mt-6 xl:-mx-9 xl:-mt-6"><CurriculumStudio /></div></>
     if (['Training Dashboard', 'Reports and Analytics', 'Training Evaluation'].includes(page)) {
       const memberReports = [
@@ -507,6 +507,14 @@ export default function LearningPortal({ initialTime, access }: { initialTime: n
   function renderModal() {
     if (!modal) return null
     const index = modal.index ?? 0
+    if (modal.kind === 'deleteCourse') {
+      const item = catalogue[index]
+      return <Dialog title="Delete course?" close={close}><p className="leading-7">This removes <strong>{item.title}</strong> from the catalogue and its local course progress. This action cannot be undone.</p><div className="mt-5 flex flex-wrap gap-2"><button className={lightButton} onClick={close}>Cancel</button><button className="inline-flex min-h-11 items-center rounded-lg bg-[#a33a3a] px-4 text-sm font-bold text-white hover:bg-[#842d2d]" onClick={() => { setCatalogue(previous => previous.filter(course => course.id !== item.id)); setCompleted(previous => { const next = { ...previous }; delete next[item.id]; return next }); close(); notify('Course deleted.'); }}>Delete course</button></div></Dialog>
+    }
+    if (modal.kind === 'deleteEvent') {
+      const item = events[index]
+      return <Dialog title="Delete service event?" close={close}><p className="leading-7">This removes <strong>{item.title}</strong> from the delivered calendar/services list.</p><div className="mt-5 flex flex-wrap gap-2"><button className={lightButton} onClick={close}>Cancel</button><button className="inline-flex min-h-11 items-center rounded-lg bg-[#a33a3a] px-4 text-sm font-bold text-white" onClick={() => { setCustomEvents(previous => previous.filter(event => event.title !== item.title)); close(); notify('Service event deleted.'); }}>Delete event</button></div></Dialog>
+    }
     if (modal.kind === 'account') return <Dialog title="Your account" close={close}><p className="font-semibold">{name}</p><p className={`mt-1 text-sm ${muted}`}>{email}</p><p className={`mt-3 text-sm ${muted}`}>Assigned roles: {roleLabel}</p><button className={`${lightButton} mt-4`} onClick={() => { close(); go('My Profile') }}>My profile</button><button className={`${lightButton} mt-2 w-full`} onClick={() => void logout()}>Sign out</button></Dialog>
     if (modal.kind === 'thread') {
       const item = discussions[index]
@@ -524,10 +532,52 @@ export default function LearningPortal({ initialTime, access }: { initialTime: n
     }
     if (modal.kind === 'eventDetail') {
       const item = events[index]
-      return <Dialog title={item.title} close={close}><p>{dateText(item.date, { weekday: 'long', month: 'long', day: 'numeric' })}</p><p className={`mt-2 text-sm ${muted}`}>{item.type} · Demo calendar event</p></Dialog>
+      const isCustom = customEvents.some(event => event.title === item.title)
+      return <Dialog title={item.title} close={close}><p>{dateText(item.date, { weekday: 'long', month: 'long', day: 'numeric' })}</p><p className={`mt-2 text-sm ${muted}`}>{item.type} · Demo calendar event</p>{isCustom && <div className="mt-5 flex flex-wrap gap-2"><button className={lightButton} onClick={() => setModal({ kind: 'editEvent', index })}>Edit service</button><button className="inline-flex min-h-11 items-center rounded-lg border border-[#e5bebe] px-4 text-sm font-bold text-[#a33a3a]" onClick={() => setModal({ kind: 'deleteEvent', index })}>Delete service</button></div>}</Dialog>
     }
     const forms: Record<string, { title: string; fields: { label: string; key: string; type?: string; value?: string }[]; action: (data: FormData) => void }> = {
       profile: { title: 'Edit profile', fields: [{ label: 'Full name', key: 'name', value: name }, { label: 'Email', key: 'email', type: 'email', value: email }], action: data => { setName(String(data.get('name')).trim() || name); setEmail(String(data.get('email'))); notify('Profile updated for this session.') } },
+      editCourse: (() => {
+        const item = catalogue[index]
+        return {
+          title: 'Edit course',
+          fields: [
+            { label: 'Course title', key: 'title', value: item.title },
+            { label: 'Category', key: 'category', value: item.category },
+            { label: 'Instructor', key: 'instructor', value: item.instructor },
+            { label: 'Description', key: 'summary', type: 'textarea', value: item.summary },
+          ],
+          action: (data: FormData) => {
+            setCatalogue(previous => previous.map(course => course.id === item.id ? {
+              ...course,
+              title: String(data.get('title')).trim() || course.title,
+              category: String(data.get('category')).trim().toUpperCase() || course.category,
+              instructor: String(data.get('instructor')).trim() || course.instructor,
+              summary: String(data.get('summary')).trim() || course.summary,
+            } : course))
+            notify('Course updated.')
+          },
+        }
+      })(),
+      editEvent: (() => {
+        const item = events[index]
+        return {
+          title: 'Edit service event',
+          fields: [
+            { label: 'Event title', key: 'title', value: item.title },
+            { label: 'Date', key: 'date', type: 'date', value: item.date.toISOString().slice(0, 10) },
+            { label: 'Service type', key: 'type', value: item.type },
+          ],
+          action: (data: FormData) => {
+            setCustomEvents(previous => previous.map(event => event.title === item.title ? {
+              title: String(data.get('title')).trim() || event.title,
+              date: new Date(`${data.get('date')}T12:00:00Z`),
+              type: String(data.get('type')).trim() || event.type,
+            } : event))
+            notify('Service event updated.')
+          },
+        }
+      })(),
       discussion: { title: 'New discussion', fields: [{ label: 'Title', key: 'title' }, { label: 'Discussion', key: 'body', type: 'textarea' }], action: data => { setDiscussions([{ title: String(data.get('title')), body: String(data.get('body')), author: name, replies: [] }, ...discussions]); notify('Discussion posted.') } },
       question: { title: 'Add a question', fields: [{ label: 'Question', key: 'title' }], action: data => { setQuestions([...questions, { title: String(data.get('title')), status: 'Under review' }]); setFilter('All'); notify('Question added.') } },
       event: { title: 'Add calendar event', fields: [{ label: 'Event title', key: 'title' }, { label: 'Date', key: 'date', type: 'date' }, { label: 'Event type', key: 'type', value: 'Meeting' }], action: data => { setCustomEvents([...customEvents, { title: String(data.get('title')), date: new Date(`${data.get('date')}T12:00:00Z`), type: String(data.get('type')) }]); notify('Event added.') } },
@@ -542,7 +592,7 @@ export default function LearningPortal({ initialTime, access }: { initialTime: n
     const active = page === title || (page === 'Course Details' && title === (course.id in completed ? 'My Learning' : 'Course Catalogue'))
     return <button key={title} aria-current={active ? 'page' : undefined} onClick={() => go(title)} className={`relative flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm ${active ? 'bg-[#283953] font-bold text-[#f6d898] before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r before:bg-[#e8c078]' : 'text-[#d4dfed] hover:bg-[#23344e] hover:text-white'}`}><Icon name={icon} size={18} />{title}</button>
   }
-  return <div className="min-h-dvh bg-[#f7f8fb] text-[#142239]">
+  return <div className="lms-app-shell min-h-dvh bg-[#f3f7fb] text-[#142239]">
     {mobile && <button aria-label="Close navigation" onClick={() => setMobile(false)} className="fixed inset-0 z-20 bg-[#0c1728]/60 lg:hidden" />}
     <aside id="site-navigation" className={`fixed inset-y-0 left-0 z-30 flex w-[238px] flex-col bg-[#101e34] text-white ${mobile ? 'visible' : 'invisible lg:visible'}`}>
       <button onClick={() => go('Dashboard')} className="mx-4 flex min-h-[78px] items-center gap-3 border-b border-[#304057] px-2 text-left"><span className="grid size-10 place-items-center rounded-[10px] border border-[#ebc984]/45 bg-[#26344a] text-[#f0cc82]"><Icon name="logo" size={23} /></span><span><strong className="block font-display text-[23px] leading-6 tracking-[.015em]">Pro TRUTH</strong><span className="text-xs font-bold tracking-[.1em] text-[#b9c6d8]">LEARNING PLATFORM</span></span></button>

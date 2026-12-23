@@ -27,10 +27,6 @@ export function resolveDatabaseUrl(
     throw new Error('DATABASE_URL must be a valid PostgreSQL connection URL.')
   }
 
-  if (direct && !process.env.DIRECT_URL) {
-    url.hostname = url.hostname.replace(/-pooler(?=\.|$)/, '')
-  }
-
   if (!url.password && process.env.PGPASSWORD) {
     if (process.env.PGUSER) url.username = process.env.PGUSER
     url.password = process.env.PGPASSWORD

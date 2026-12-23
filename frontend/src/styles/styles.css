@@ -43,3 +43,39 @@
 .figma-bypass-link:focus {
   transform: translateY(0);
 }
+
+.lms-app-shell {
+  --lms-navy: #07182d;
+  --lms-blue: #1d5b9a;
+  --lms-sky: #39a9db;
+  --lms-pale: #e7f2fb;
+}
+
+.lms-app-shell aside[id="site-navigation"] {
+  background: linear-gradient(180deg, #07182d 0%, #102a43 100%);
+  border-right: 1px solid rgba(169, 218, 250, 0.14);
+  box-shadow: 12px 0 40px rgba(7, 24, 45, 0.12);
+}
+
+.lms-app-shell main {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(rgba(7, 24, 45, 0.78), rgba(16, 42, 67, 0.72)),
+    url('/images/church-front.webp') center / cover fixed;
+}
+
+.lms-app-shell [aria-current="page"] {
+  letter-spacing: 0.01em;
+}
+
+.lms-app-shell article,
+.lms-app-shell section,
+.lms-app-shell table {
+  scroll-margin-top: 90px;
+}
+
+.lms-app-shell dialog {
+  border-radius: 14px;
+  box-shadow: 0 24px 80px rgba(7, 24, 45, 0.28);
+}

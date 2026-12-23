@@ -100,7 +100,7 @@ export default function FileUploadCenter({ roles }: { roles: string[] }) {
   async function getDownloadUrl(file: UploadedFile) {
     setError('')
     try {
-      const result = await api<{ url: string; expiresIn: number }>(`/uploads/${file.id}/download`)
+      const result = await api<{ url: string }>(`/uploads/${file.id}/download`)
       setDownloadUrls(previous => ({ ...previous, [file.id]: result.url }))
     } catch (requestError: unknown) {
       setError(requestError instanceof Error ? requestError.message : 'Could not create a secure download link.')
@@ -160,7 +160,7 @@ export default function FileUploadCenter({ roles }: { roles: string[] }) {
       <section className={`${panel} overflow-hidden`}>
         <div className="border-b border-[#e8ebf0] px-4 py-3">
           <h2 className="font-bold">Available files</h2>
-          <p className="text-sm text-[#536077]">Your files and shared learning materials you are authorized to access. Secure download links expire after 5 minutes.</p>
+          <p className="text-sm text-[#536077]">Your files and shared learning materials you are authorized to access. Files are stored in the connected PostgreSQL database.</p>
         </div>
         {loading ? (
           <p role="status" className="p-4 text-sm text-[#536077]">Loading files…</p>

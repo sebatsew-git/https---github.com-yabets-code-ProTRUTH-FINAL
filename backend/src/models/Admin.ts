@@ -1,4 +1,4 @@
-import { prisma } from '../config/db.js'
+import { orm } from '../config/db.js'
 
 type AdminRecord = {
   id: number
@@ -9,39 +9,40 @@ type AdminRecord = {
 
 export const Admin = {
   async findByEmail(email: string): Promise<{ rows: AdminRecord[] }> {
-    const admin = await prisma.admin.findUnique({ where: { email } })
+    const admin = await orm.Admin.where((a) => a.email.eq(email)).first()
     return { rows: admin ? [toDatabaseShape(admin)] : [] }
   },
   async create(email: string, passwordHash: string): Promise<{ rows: AdminRecord[] }> {
-    const admin = await prisma.admin.create({
-      data: { email, passwordHash },
-      select: { id: true, email: true },
-    })
+    const admin = await orm.Admin.select('id', 'email').create({ email, passwordHash })
     return { rows: [admin] }
   },
   async list(): Promise<{ rows: AdminRecord[] }> {
-    const admins = await prisma.admin.findMany({
-      orderBy: { createdAt: 'desc' },
-      select: { id: true, email: true, createdAt: true },
-    })
+    const admins = await orm.Admin
+      .select('id', 'email', 'createdAt')
+      .orderBy((a) => a.createdAt.desc())
+      .all()
     return { rows: admins.map(toDatabaseShape) }
   },
   async remove(id: string): Promise<{ rows: { id: number }[] }> {
-    const result = await prisma.admin.deleteMany({ where: { id: Number(id) } })
-    return { rows: result.count ? [{ id: Number(id) }] : [] }
+    const count = await orm.Admin.where({ id: Number(id) }).deleteAndCount()
+    return { rows: count ? [{ id: Number(id) }] : [] }
   },
 }
 
-function toDatabaseShape({ id, email, passwordHash, createdAt }: {
+function toDatabaseShape(admin: {
   id: number
   email: string
-  passwordHash?: string
-  createdAt?: Date
+  passwordHash?: string | null
+  createdAt?: Date | null
 }): AdminRecord {
   return {
-    id,
-    email,
-    ...(passwordHash === undefined ? {} : { password_hash: passwordHash }),
-    ...(createdAt === undefined ? {} : { created_at: createdAt }),
+    id: admin.id,
+    email: admin.email,
+    ...(admin.passwordHash === undefined || admin.passwordHash === null
+      ? {}
+      : { password_hash: admin.passwordHash }),
+    ...(admin.createdAt === undefined || admin.createdAt === null
+      ? {}
+      : { created_at: admin.createdAt }),
   }
 }

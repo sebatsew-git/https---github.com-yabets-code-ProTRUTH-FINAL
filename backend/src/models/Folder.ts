@@ -1,27 +1,25 @@
-import { prisma } from '../config/db.js'
+import { orm } from '../config/db.js'
 
 export const Folder = {
   async list() {
-    const folders = await prisma.folder.findMany({ orderBy: { name: 'asc' } })
+    const folders = await orm.Folder.orderBy((f) => f.name.asc()).all()
     return { rows: folders.map(toDatabaseShape) }
   },
   async create(name: string) {
-    const folder = await prisma.folder.create({ data: { name } })
+    const folder = await orm.Folder.create({ name })
     return { rows: [toDatabaseShape(folder)] }
   },
   async update(id: string, name: string) {
-    const folder = await prisma.folder.update({
-      where: { id: Number(id) },
-      data: { name },
-    })
+    const folder = await orm.Folder.where({ id: Number(id) }).updateFirst({ name })
+    if (!folder) return { rows: [] }
     return { rows: [toDatabaseShape(folder)] }
   },
   async remove(id: string) {
-    const result = await prisma.folder.deleteMany({ where: { id: Number(id) } })
-    return { rows: result.count ? [{ id: Number(id) }] : [] }
+    const count = await orm.Folder.where({ id: Number(id) }).deleteAndCount()
+    return { rows: count ? [{ id: Number(id) }] : [] }
   },
 }
 
-function toDatabaseShape({ id, name, createdAt }: { id: number; name: string; createdAt: Date }) {
-  return { id, name, created_at: createdAt }
+function toDatabaseShape(folder: { id: number; name: string; createdAt: Date }) {
+  return { id: folder.id, name: folder.name, created_at: folder.createdAt }
 }

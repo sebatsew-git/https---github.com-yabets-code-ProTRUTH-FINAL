@@ -1,17 +1,19 @@
 import jwt from 'jsonwebtoken'
 import type { Request, Response, NextFunction } from 'express'
-import { UserStatus } from '@prisma/client'
-import { prisma } from '../config/db.js'
+import { jwtSecret } from '../config/app.js'
+import { orm, enums } from '../config/db.js'
+
+const UserStatus = enums.UserStatus.members
 
 export function requireAuth(request: Request, response: Response, next: NextFunction): void {
   const token = request.cookies?.auth
-  if (!token || !process.env.JWT_SECRET) {
+  if (!token) {
     response.status(401).json({ error: 'Authentication required.' })
     return
   }
 
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET)
+    const payload = jwt.verify(token, jwtSecret)
     if (typeof payload === 'string' || payload.type !== 'admin') {
       response.status(403).json({ error: 'Administrator access is required.' })
       return
@@ -25,14 +27,13 @@ export function requireAuth(request: Request, response: Response, next: NextFunc
 
 export function requireLearnerAuth(request: Request, response: Response, next: NextFunction): void {
   const token = request.cookies?.auth
-  const secret = process.env.JWT_SECRET
-  if (!token || !secret) {
+  if (!token) {
     response.status(401).json({ error: 'Authentication required.' })
     return
   }
 
   try {
-    const payload = jwt.verify(token, secret)
+    const payload = jwt.verify(token, jwtSecret)
     if (typeof payload === 'string' || payload.type !== 'learner'
       || typeof payload.id !== 'number' || typeof payload.email !== 'string') {
       response.status(401).json({ error: 'Your session has expired.' })
@@ -56,10 +57,7 @@ export async function requirePasswordChangeComplete(
     return
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: learner.id },
-    select: { status: true, mustChangePassword: true },
-  })
+  const user = await orm.User.select('status', 'mustChangePassword').where({ id: learner.id }).first()
   if (!user || user.status !== UserStatus.ACTIVE) {
     response.clearCookie('auth')
     response.status(401).json({ error: 'Your account is unavailable.' })

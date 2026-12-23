@@ -1,17 +1,17 @@
-import { PrismaClient } from '@prisma/client'
-import { resolveDatabaseUrl } from './database-url.js'
+import service from '../../service.mjs'
 
-const databaseUrl = resolveDatabaseUrl()
-if (databaseUrl) process.env.DATABASE_URL = databaseUrl
+const loaded = service.load()
 
-export const prisma = new PrismaClient()
+/** The Prisma ORM 8 client, built on the service's database dependency. */
+export const db = loaded.db.client
 
-export async function initializeDatabase() {
-  if (!process.env.DATABASE_URL) {
-    console.warn('DATABASE_URL is not configured. Database routes will be unavailable.')
-    return
-  }
+/** The signing key for the admin and learner session cookies. */
+export const jwtSecret: string = service.input().jwtSecret.expose()
 
-  await prisma.$connect()
-  console.log('Connected to PostgreSQL through Prisma.')
+/** The Gemini API key the study assistant calls with. */
+export const geminiApiKey: string = service.input().geminiApiKey.expose()
+
+/** Whether an error is PostgreSQL's unique violation (SQLSTATE 23505). */
+export function isUniqueViolation(error: unknown): boolean {
+  return error instanceof Error && (error as { sqlState?: unknown }).sqlState === '23505'
 }

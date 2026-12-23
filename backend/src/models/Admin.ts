@@ -1,4 +1,4 @@
-import { prisma } from '../config/db.js'
+import { db, isUniqueViolation } from '../config/db.js'
 
 type AdminRecord = {
   id: number
@@ -9,28 +9,29 @@ type AdminRecord = {
 
 export const Admin = {
   async findByEmail(email: string): Promise<{ rows: AdminRecord[] }> {
-    const admin = await prisma.admin.findUnique({ where: { email } })
+    const admin = await db.orm.public.Admin.where({ email }).first()
     return { rows: admin ? [toDatabaseShape(admin)] : [] }
   },
   async create(email: string, passwordHash: string): Promise<{ rows: AdminRecord[] }> {
-    const admin = await prisma.admin.create({
-      data: { email, passwordHash },
-      select: { id: true, email: true },
-    })
+    const admin = await db.orm.public.Admin
+      .select('id', 'email')
+      .create({ email, passwordHash })
     return { rows: [admin] }
   },
   async list(): Promise<{ rows: AdminRecord[] }> {
-    const admins = await prisma.admin.findMany({
-      orderBy: { createdAt: 'desc' },
-      select: { id: true, email: true, createdAt: true },
-    })
+    const admins = await db.orm.public.Admin
+      .select('id', 'email', 'createdAt')
+      .orderBy((admin) => admin.createdAt.desc())
+      .all()
     return { rows: admins.map(toDatabaseShape) }
   },
   async remove(id: string): Promise<{ rows: { id: number }[] }> {
-    const result = await prisma.admin.deleteMany({ where: { id: Number(id) } })
-    return { rows: result.count ? [{ id: Number(id) }] : [] }
+    const count = await db.orm.public.Admin.where({ id: Number(id) }).deleteAndCount()
+    return { rows: count ? [{ id: Number(id) }] : [] }
   },
 }
+
+export { isUniqueViolation }
 
 function toDatabaseShape({ id, email, passwordHash, createdAt }: {
   id: number

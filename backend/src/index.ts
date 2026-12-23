@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser'
 import cors from 'cors'
 import multer from 'multer'
 import type { ErrorRequestHandler } from 'express'
-import { initializeDatabase } from './config/db.js'
+import service from '../service.mjs'
 import { authRouter } from './routes/auth.js'
 import { adminsRouter } from './routes/admins.js'
 import { foldersRouter } from './routes/folders.js'
@@ -15,7 +15,7 @@ import { uploadsRouter } from './routes/uploads.js'
 import { roleManagementRouter } from './routes/role-management.js'
 
 const app = express()
-const port = Number(process.env.PORT || 4000)
+const port = service.port()
 
 app.use(cors({ origin: true, credentials: true }))
 app.use(express.json({ limit: '36kb' }))
@@ -33,7 +33,7 @@ app.use('/api/role-management', roleManagementRouter)
 app.get('/api/health', (request, response) => {
   response.json({
     ok: true,
-    postgresFileStorageConfigured: Boolean(process.env.DATABASE_URL),
+    postgresFileStorageConfigured: true,
   })
 })
 
@@ -53,13 +53,6 @@ const errorHandler: ErrorRequestHandler = (error, request, response, next) => {
 }
 app.use(errorHandler)
 
-initializeDatabase()
-  .catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : String(error)
-    console.error('Database initialization failed:', message)
-  })
-  .finally(() => {
-    app.listen(port, '0.0.0.0', () => {
-      console.log(`Pro TRUTH LMS API listening on http://0.0.0.0:${port}`)
-    })
-  })
+app.listen(port, '0.0.0.0', () => {
+  console.log(`Pro TRUTH LMS API listening on http://0.0.0.0:${port}`)
+})

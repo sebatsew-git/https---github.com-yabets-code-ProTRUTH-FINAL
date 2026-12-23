@@ -1,5 +1,5 @@
 import type { JwtPayload } from 'jsonwebtoken'
-import type { FileUploadPurpose } from '@prisma/client'
+import type { FileUploadPurpose } from '../config/enums.js'
 
 declare global {
   namespace Express {

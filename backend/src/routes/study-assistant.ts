@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import type { Request, Response } from 'express'
+import { geminiApiKey } from '../config/db.js'
 
 export const studyAssistantRouter = Router()
 
@@ -68,8 +69,7 @@ studyAssistantRouter.post('/', async (request: Request, response: Response) => {
     }
   }
 
-  const key = process.env.APP_GEMINI_API_KEY
-  if (!key) return response.status(503).json({ error: 'The study assistant is not configured on this server.' })
+  const key = geminiApiKey
 
   const now = Date.now()
   if (now - windowStart >= 60_000) {

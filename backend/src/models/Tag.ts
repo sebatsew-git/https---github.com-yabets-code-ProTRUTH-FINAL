@@ -2,23 +2,21 @@ import { prisma } from '../config/db.js'
 
 export const Tag = {
   async list() {
-    const tags = await prisma.tag.findMany({ orderBy: { name: 'asc' } })
+    const tags = await prisma.orm.public.Tag.orderBy((tag) => tag.name.asc()).all()
     return { rows: tags.map(toDatabaseShape) }
   },
   async create(name: string) {
-    const tag = await prisma.tag.create({ data: { name } })
+    const tag = await prisma.orm.public.Tag.create({ name })
     return { rows: [toDatabaseShape(tag)] }
   },
   async update(id: string, name: string) {
-    const tag = await prisma.tag.update({
-      where: { id: Number(id) },
-      data: { name },
-    })
+    const tag = await prisma.orm.public.Tag.where({ id: Number(id) }).updateFirst({ name })
+    if (!tag) throw new Error('Tag not found.')
     return { rows: [toDatabaseShape(tag)] }
   },
   async remove(id: string) {
-    const result = await prisma.tag.deleteMany({ where: { id: Number(id) } })
-    return { rows: result.count ? [{ id: Number(id) }] : [] }
+    const count = await prisma.orm.public.Tag.where({ id: Number(id) }).deleteAndCount()
+    return { rows: count ? [{ id: Number(id) }] : [] }
   },
 }
 

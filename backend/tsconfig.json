@@ -3,6 +3,7 @@
     "target": "ES2022",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
+    "rewriteRelativeImportExtensions": true,
     "rootDir": ".",
     "outDir": "dist",
     "strict": true,
@@ -11,6 +12,6 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "prisma/**/*.ts"],
+  "include": ["src/**/*.ts", "src/**/*.mts", "prisma/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }

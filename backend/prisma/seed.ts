@@ -1,4 +1,7 @@
 import 'dotenv/config'
+import bcrypt from 'bcryptjs'
+import { all } from '@prisma/orm-postgres/orm-client'
+import { db } from '../src/prisma/db.mjs'
 import {
   AssessmentQuestionType,
   AssessmentType,
@@ -17,15 +20,12 @@ import {
   ResourceVisibility,
   RoleName,
   UserStatus,
-} from '@prisma/client'
-import bcrypt from 'bcryptjs'
-import { prisma } from '../src/config/db.js'
+} from '../src/prisma/enums.js'
+
+const orm = db.orm.public
 
 async function main() {
-  await prisma.$executeRawUnsafe(
-    'ALTER TYPE "RoleName" ADD VALUE IF NOT EXISTS \'SUB_ADMIN\'',
-  )
-  await prisma.course.deleteMany({})
+  await orm.Course.where(all()).deleteAll()
 
   const roles = [
     { name: RoleName.MEMBER, description: 'Study, discuss, complete assessments, and use resources.' },
@@ -38,11 +38,7 @@ async function main() {
   ]
 
   for (const role of roles) {
-    await prisma.role.upsert({
-      where: { name: role.name },
-      update: {},
-      create: role,
-    })
+    await orm.Role.upsert({ create: role, update: {}, conflictOn: ['name'] })
   }
 
   const permissionNames = [
@@ -61,11 +57,7 @@ async function main() {
   ]
 
   for (const name of permissionNames) {
-    await prisma.permission.upsert({
-      where: { name },
-      update: {},
-      create: { name },
-    })
+    await orm.Permission.upsert({ create: { name }, update: {}, conflictOn: ['name'] })
   }
 
   const rolePermissions: Record<RoleName, string[]> = {
@@ -95,13 +87,15 @@ async function main() {
   }
 
   for (const [roleName, permissions] of Object.entries(rolePermissions) as [RoleName, string[]][]) {
-    const role = await prisma.role.findUniqueOrThrow({ where: { name: roleName } })
+    const role = await orm.Role.where({ name: roleName }).first()
+    if (!role) throw new Error(`Role not found: ${roleName}`)
     for (const permissionName of permissions) {
-      const permission = await prisma.permission.findUniqueOrThrow({ where: { name: permissionName } })
-      await prisma.rolePermission.upsert({
-        where: { roleId_permissionId: { roleId: role.id, permissionId: permission.id } },
-        update: {},
+      const permission = await orm.Permission.where({ name: permissionName }).first()
+      if (!permission) throw new Error(`Permission not found: ${permissionName}`)
+      await orm.RolePermission.upsert({
         create: { roleId: role.id, permissionId: permission.id },
+        update: {},
+        conflictOn: ['roleId', 'permissionId'],
       })
     }
   }
@@ -118,10 +112,10 @@ async function main() {
   // Shared first-login credential for accounts created by the initial seed.
   // Only store a bcrypt hash; existing accounts keep credentials on reseed.
   const initialPasswordHash = await bcrypt.hash('proTRUTH2026', 12)
-  await prisma.admin.upsert({
-    where: { email: 'admin@protruth.org' },
-    update: {},
+  await orm.Admin.upsert({
     create: { email: 'admin@protruth.org', passwordHash: initialPasswordHash },
+    update: {},
+    conflictOn: ['email'],
   })
   const users = new Map<string, { id: number }>()
   const getUser = (email: string) => {
@@ -131,9 +125,7 @@ async function main() {
   }
 
   for (const userSeed of userSeeds) {
-    const user = await prisma.user.upsert({
-      where: { email: userSeed.email },
-      update: {},
+    const user = await orm.User.upsert({
       create: {
         name: userSeed.name,
         email: userSeed.email,
@@ -141,14 +133,17 @@ async function main() {
         mustChangePassword: true,
         status: UserStatus.ACTIVE,
       },
+      update: {},
+      conflictOn: ['email'],
     })
     users.set(userSeed.email, user)
 
-    const role = await prisma.role.findUniqueOrThrow({ where: { name: userSeed.role } })
-    await prisma.userRole.upsert({
-      where: { userId_roleId: { userId: user.id, roleId: role.id } },
-      update: {},
+    const role = await orm.Role.where({ name: userSeed.role }).first()
+    if (!role) throw new Error(`Role not found: ${userSeed.role}`)
+    await orm.UserRole.upsert({
       create: { userId: user.id, roleId: role.id },
+      update: {},
+      conflictOn: ['userId', 'roleId'],
     })
   }
 
@@ -166,222 +161,189 @@ async function main() {
   }
 
   for (const categorySeed of categorySeeds) {
-    const category = await prisma.category.upsert({
-      where: { slug: categorySeed.slug },
-      update: {},
+    const category = await orm.Category.upsert({
       create: categorySeed,
+      update: {},
+      conflictOn: ['slug'],
     })
     categories.set(categorySeed.slug, category)
   }
 
-  const apologeticsCourse = await prisma.course.upsert({
-    where: { slug: 'foundations-of-apologetics' },
-    update: {},
-    create: {
-      title: 'Foundations of Apologetics',
-      slug: 'foundations-of-apologetics',
-      description: 'An introduction to defending the Christian faith with reason and evidence.',
-      categoryId: getCategory('apologetics').id,
-      level: CourseLevel.BEGINNER,
-      duration: '6 weeks',
-      status: CourseStatus.PUBLISHED,
-      version: 1,
-      createdById: getUser('samuel@protruth.org').id,
-      publishedAt: new Date('2026-01-15T00:00:00Z'),
-      outcomes: {
-        create: [
-          { outcomeText: 'Explain the biblical mandate for apologetics.', sequence: 1 },
-          { outcomeText: 'Identify major worldviews and their assumptions.', sequence: 2 },
-          { outcomeText: 'Construct a basic case for the resurrection.', sequence: 3 },
-        ],
-      },
-      modules: {
-        create: [
-          {
-            title: 'Introduction to Apologetics',
-            description: 'Why apologetics matters and what it is.',
-            sequence: 1,
-            lessons: {
-              create: [
-                {
-                  title: 'What is Apologetics?',
-                  contentType: ContentType.TEXT,
-                  content: 'Apologetics is the discipline of defending a religious belief through reasoned argument.',
-                  duration: 15,
-                  sequence: 1,
-                  publishedAt: new Date('2026-01-15T00:00:00Z'),
-                },
-                {
-                  title: 'The Biblical Mandate',
-                  contentType: ContentType.VIDEO,
-                  content: 'https://example.org/video/apologetics-intro',
-                  duration: 20,
-                  sequence: 2,
-                  publishedAt: new Date('2026-01-15T00:00:00Z'),
-                },
-              ],
-            },
-          },
-          {
-            title: 'Worldviews',
-            description: 'Comparing major worldview families.',
-            sequence: 2,
-            lessons: {
-              create: [
-                {
-                  title: 'Theism, Naturalism, and Pantheism',
-                  contentType: ContentType.PDF,
-                  content: 'resources/worldview-overview.pdf',
-                  duration: 30,
-                  sequence: 1,
-                  publishedAt: new Date('2026-01-22T00:00:00Z'),
-                },
-              ],
-            },
-          },
-        ],
-      },
+  const apologeticsCourse = await ensureCourse({
+    title: 'Foundations of Apologetics',
+    slug: 'foundations-of-apologetics',
+    description: 'An introduction to defending the Christian faith with reason and evidence.',
+    categoryId: getCategory('apologetics').id,
+    level: CourseLevel.BEGINNER,
+    duration: '6 weeks',
+    status: CourseStatus.PUBLISHED,
+    version: 1,
+    createdById: getUser('samuel@protruth.org').id,
+    publishedAt: new Date('2026-01-15T00:00:00Z'),
+  }, [
+    { outcomeText: 'Explain the biblical mandate for apologetics.', sequence: 1 },
+    { outcomeText: 'Identify major worldviews and their assumptions.', sequence: 2 },
+    { outcomeText: 'Construct a basic case for the resurrection.', sequence: 3 },
+  ], [
+    {
+      title: 'Introduction to Apologetics',
+      description: 'Why apologetics matters and what it is.',
+      sequence: 1,
+      lessons: [
+        {
+          title: 'What is Apologetics?',
+          contentType: ContentType.TEXT,
+          content: 'Apologetics is the discipline of defending a religious belief through reasoned argument.',
+          duration: 15,
+          sequence: 1,
+          publishedAt: new Date('2026-01-15T00:00:00Z'),
+        },
+        {
+          title: 'The Biblical Mandate',
+          contentType: ContentType.VIDEO,
+          content: 'https://example.org/video/apologetics-intro',
+          duration: 20,
+          sequence: 2,
+          publishedAt: new Date('2026-01-15T00:00:00Z'),
+        },
+      ],
     },
-  })
+    {
+      title: 'Worldviews',
+      description: 'Comparing major worldview families.',
+      sequence: 2,
+      lessons: [
+        {
+          title: 'Theism, Naturalism, and Pantheism',
+          contentType: ContentType.PDF,
+          content: 'resources/worldview-overview.pdf',
+          duration: 30,
+          sequence: 1,
+          publishedAt: new Date('2026-01-22T00:00:00Z'),
+        },
+      ],
+    },
+  ])
 
-  const theologyCourse = await prisma.course.upsert({
-    where: { slug: 'systematic-theology-1' },
-    update: {},
-    create: {
-      title: 'Systematic Theology I',
-      slug: 'systematic-theology-1',
-      description: 'A structured study of the doctrines of Scripture, God, and humanity.',
-      categoryId: getCategory('theology').id,
-      level: CourseLevel.INTERMEDIATE,
-      duration: '8 weeks',
-      status: CourseStatus.DRAFT,
-      version: 1,
-      createdById: getUser('samuel@protruth.org').id,
-      outcomes: {
-        create: [
-          { outcomeText: 'Describe the doctrine of Scripture.', sequence: 1 },
-          { outcomeText: 'Explain the attributes of God.', sequence: 2 },
-        ],
-      },
-      modules: {
-        create: [
-          {
-            title: 'The Doctrine of Scripture',
-            description: 'Revelation, inspiration, and authority.',
-            sequence: 1,
-            lessons: {
-              create: [
-                {
-                  title: 'Revelation and Inspiration',
-                  contentType: ContentType.TEXT,
-                  content: 'God has revealed himself through general and special revelation.',
-                  duration: 25,
-                  sequence: 1,
-                },
-              ],
-            },
-          },
-        ],
-      },
+  const theologyCourse = await ensureCourse({
+    title: 'Systematic Theology I',
+    slug: 'systematic-theology-1',
+    description: 'A structured study of the doctrines of Scripture, God, and humanity.',
+    categoryId: getCategory('theology').id,
+    level: CourseLevel.INTERMEDIATE,
+    duration: '8 weeks',
+    status: CourseStatus.DRAFT,
+    version: 1,
+    createdById: getUser('samuel@protruth.org').id,
+  }, [
+    { outcomeText: 'Describe the doctrine of Scripture.', sequence: 1 },
+    { outcomeText: 'Explain the attributes of God.', sequence: 2 },
+  ], [
+    {
+      title: 'The Doctrine of Scripture',
+      description: 'Revelation, inspiration, and authority.',
+      sequence: 1,
+      lessons: [
+        {
+          title: 'Revelation and Inspiration',
+          contentType: ContentType.TEXT,
+          content: 'God has revealed himself through general and special revelation.',
+          duration: 25,
+          sequence: 1,
+        },
+      ],
     },
-  })
+  ])
 
   const david = getUser('david@protruth.org')
   const sarah = getUser('sarah@protruth.org')
-  await prisma.enrollment.upsert({
-    where: { userId_courseId: { userId: david.id, courseId: apologeticsCourse.id } },
-    update: {},
+  await orm.Enrollment.upsert({
     create: {
       userId: david.id,
       courseId: apologeticsCourse.id,
       status: EnrollmentStatus.ACTIVE,
       enrolledAt: new Date('2026-01-20T00:00:00Z'),
     },
-  })
-  await prisma.enrollment.upsert({
-    where: { userId_courseId: { userId: sarah.id, courseId: apologeticsCourse.id } },
     update: {},
+    conflictOn: ['userId', 'courseId'],
+  })
+  await orm.Enrollment.upsert({
     create: {
       userId: sarah.id,
       courseId: apologeticsCourse.id,
       status: EnrollmentStatus.ACTIVE,
       enrolledAt: new Date('2026-01-21T00:00:00Z'),
     },
+    update: {},
+    conflictOn: ['userId', 'courseId'],
   })
 
-  const firstLesson = await prisma.lesson.findFirst({
-    where: { module: { is: { courseId: apologeticsCourse.id } } },
-    orderBy: [{ module: { sequence: 'asc' } }, { sequence: 'asc' }],
-  })
+  const firstModule = await orm.Module
+    .where({ courseId: apologeticsCourse.id })
+    .orderBy((module) => module.sequence.asc())
+    .first()
+  const firstLesson = firstModule
+    ? await orm.Lesson
+      .where({ moduleId: firstModule.id })
+      .orderBy((lesson) => lesson.sequence.asc())
+      .first()
+    : null
   if (firstLesson) {
-    await prisma.lessonProgress.upsert({
-      where: { userId_lessonId: { userId: david.id, lessonId: firstLesson.id } },
-      update: {},
+    await orm.LessonProgress.upsert({
       create: {
         userId: david.id,
         lessonId: firstLesson.id,
         status: ProgressStatus.COMPLETED,
         completedAt: new Date('2026-01-25T00:00:00Z'),
       },
+      update: {},
+      conflictOn: ['userId', 'lessonId'],
     })
   }
 
-  await prisma.resource.createMany({
-    data: [
-      {
-        title: 'Worldview Overview',
-        author: 'Dr. Samuel Designer',
-        type: ResourceType.PDF,
-        categoryId: getCategory('worldview').id,
-        year: 2025,
-        storageKey: 'resources/worldview-overview.pdf',
-        visibility: ResourceVisibility.ENROLLED,
-      },
-      {
-        title: 'Introduction to Apologetics (Lecture)',
-        author: 'Pastor John Facilitator',
-        type: ResourceType.VIDEO,
-        categoryId: getCategory('apologetics').id,
-        year: 2026,
-        externalUrl: 'https://example.org/video/apologetics-intro',
-        visibility: ResourceVisibility.PUBLIC,
-      },
-    ],
-    skipDuplicates: true,
-  })
+  await orm.Resource.createAndCount([
+    {
+      title: 'Worldview Overview',
+      author: 'Dr. Samuel Designer',
+      type: ResourceType.PDF,
+      categoryId: getCategory('worldview').id,
+      year: 2025,
+      storageKey: 'resources/worldview-overview.pdf',
+      visibility: ResourceVisibility.ENROLLED,
+    },
+    {
+      title: 'Introduction to Apologetics (Lecture)',
+      author: 'Pastor John Facilitator',
+      type: ResourceType.VIDEO,
+      categoryId: getCategory('apologetics').id,
+      year: 2026,
+      externalUrl: 'https://example.org/video/apologetics-intro',
+      visibility: ResourceVisibility.PUBLIC,
+    },
+  ], { onConflict: 'skip' })
 
-  const discussionCategory = await prisma.discussionCategory.upsert({
-    where: { name: 'Course Questions' },
-    update: {},
+  const discussionCategory = await orm.DiscussionCategory.upsert({
     create: { name: 'Course Questions', description: 'Questions about course material.' },
+    update: {},
+    conflictOn: ['name'],
   })
   const discussionTitle = 'How do we respond to the problem of evil?'
-  const existingDiscussion = await prisma.discussion.findFirst({
-    where: {
+  const existingDiscussion = await orm.Discussion
+    .where({ title: discussionTitle, authorId: david.id, categoryId: discussionCategory.id, courseId: apologeticsCourse.id })
+    .first()
+  if (!existingDiscussion) {
+    const discussion = await orm.Discussion.create({
       title: discussionTitle,
+      body: 'I am struggling with how to answer this in conversation. Any recommended resources?',
       authorId: david.id,
       categoryId: discussionCategory.id,
       courseId: apologeticsCourse.id,
-    },
-  })
-  if (!existingDiscussion) {
-    await prisma.discussion.create({
-      data: {
-        title: discussionTitle,
-        body: 'I am struggling with how to answer this in conversation. Any recommended resources?',
-        authorId: david.id,
-        categoryId: discussionCategory.id,
-        courseId: apologeticsCourse.id,
-        moderationStatus: DiscussionStatus.APPROVED,
-        replies: {
-          create: [
-            {
-              body: 'Start with the distinction between moral and natural evil, then look at the cross.',
-              authorId: getUser('john@protruth.org').id,
-            },
-          ],
-        },
-      },
+      moderationStatus: DiscussionStatus.APPROVED,
+    })
+    await orm.DiscussionReply.create({
+      discussionId: discussion.id,
+      body: 'Start with the distinction between moral and natural evil, then look at the cross.',
+      authorId: getUser('john@protruth.org').id,
     })
   }
 
@@ -405,67 +367,71 @@ async function main() {
     },
   ]
   for (const question of questionSeeds) {
-    const existing = await prisma.questionBankItem.findFirst({
-      where: { title: question.title, ownerId: question.ownerId },
-    })
-    if (!existing) await prisma.questionBankItem.create({ data: question })
+    const existing = await orm.QuestionBankItem
+      .where({ title: question.title, ownerId: question.ownerId })
+      .first()
+    if (!existing) await orm.QuestionBankItem.create(question)
   }
 
-  const assessment = await prisma.assessment.upsert({
-    where: { courseId_title: { courseId: apologeticsCourse.id, title: 'Apologetics Module 1 Quiz' } },
-    update: {},
-    create: {
+  let assessment = await orm.Assessment
+    .where({ courseId: apologeticsCourse.id, title: 'Apologetics Module 1 Quiz' })
+    .first()
+  if (!assessment) {
+    assessment = await orm.Assessment.create({
       title: 'Apologetics Module 1 Quiz',
       courseId: apologeticsCourse.id,
       type: AssessmentType.QUIZ,
       instructions: 'Answer all questions. One attempt allowed.',
       dueAt: new Date('2026-02-15T23:59:00Z'),
-      questions: {
-        create: [
-          {
-            prompt: 'What is apologetics?',
-            type: AssessmentQuestionType.SHORT_ANSWER,
-            sequence: 1,
-            points: 10,
-          },
-          {
-            prompt: 'Which passage commands believers to be ready to give a defense?',
-            type: AssessmentQuestionType.MULTIPLE_CHOICE,
-            sequence: 2,
-            points: 5,
-            options: ['John 3:16', '1 Peter 3:15', 'Romans 8:28', 'Matthew 5:9'],
-            correctAnswer: '1 Peter 3:15',
-          },
-        ],
+    })
+    await orm.AssessmentQuestion.createAll([
+      {
+        assessmentId: assessment.id,
+        prompt: 'What is apologetics?',
+        type: AssessmentQuestionType.SHORT_ANSWER,
+        sequence: 1,
+        points: 10,
       },
-    },
-  })
+      {
+        assessmentId: assessment.id,
+        prompt: 'Which passage commands believers to be ready to give a defense?',
+        type: AssessmentQuestionType.MULTIPLE_CHOICE,
+        sequence: 2,
+        points: 5,
+        options: ['John 3:16', '1 Peter 3:15', 'Romans 8:28', 'Matthew 5:9'],
+        correctAnswer: '1 Peter 3:15',
+      },
+    ])
+  }
 
-  const questionOne = await prisma.assessmentQuestion.findUniqueOrThrow({
-    where: { assessmentId_sequence: { assessmentId: assessment.id, sequence: 1 } },
-  })
-  const questionTwo = await prisma.assessmentQuestion.findUniqueOrThrow({
-    where: { assessmentId_sequence: { assessmentId: assessment.id, sequence: 2 } },
-  })
-  const attempt = await prisma.assessmentAttempt.upsert({
-    where: { assessmentId_userId: { assessmentId: assessment.id, userId: david.id } },
-    update: {},
+  const questionOne = await orm.AssessmentQuestion
+    .where({ assessmentId: assessment.id, sequence: 1 })
+    .first()
+  if (!questionOne) throw new Error('Seed assessment question not found: sequence 1')
+  const questionTwo = await orm.AssessmentQuestion
+    .where({ assessmentId: assessment.id, sequence: 2 })
+    .first()
+  if (!questionTwo) throw new Error('Seed assessment question not found: sequence 2')
+
+  const attempt = await orm.AssessmentAttempt.upsert({
     create: {
       assessmentId: assessment.id,
       userId: david.id,
       status: AttemptStatus.SUBMITTED,
       submittedAt: new Date('2026-02-10T14:30:00Z'),
-      answers: {
-        create: [
-          { questionId: questionOne.id, response: 'Defending the faith with reason.' },
-          { questionId: questionTwo.id, response: '1 Peter 3:15' },
-        ],
-      },
     },
-  })
-  await prisma.grade.upsert({
-    where: { attemptId: attempt.id },
     update: {},
+    conflictOn: ['assessmentId', 'userId'],
+  })
+  const existingAnswers = await orm.AssessmentAnswer.where({ attemptId: attempt.id }).all()
+  if (existingAnswers.length === 0) {
+    await orm.AssessmentAnswer.createAll([
+      { attemptId: attempt.id, questionId: questionOne.id, response: 'Defending the faith with reason.' },
+      { attemptId: attempt.id, questionId: questionTwo.id, response: '1 Peter 3:15' },
+    ])
+  }
+
+  await orm.Grade.upsert({
     create: {
       attemptId: attempt.id,
       score: 15,
@@ -474,13 +440,13 @@ async function main() {
       feedback: 'Excellent work. Clear and accurate answers.',
       releasedAt: new Date('2026-02-12T09:00:00Z'),
     },
+    update: {},
+    conflictOn: ['attemptId'],
   })
 
   const eventTitle = 'Live Q&A: Apologetics Module 1'
   const eventStartsAt = new Date('2026-02-20T18:00:00Z')
-  const liveSession = await prisma.event.upsert({
-    where: { title_startsAt: { title: eventTitle, startsAt: eventStartsAt } },
-    update: {},
+  const liveSession = await orm.Event.upsert({
     create: {
       title: eventTitle,
       description: 'Interactive session with Pastor John.',
@@ -492,56 +458,42 @@ async function main() {
       courseId: apologeticsCourse.id,
       ownerId: getUser('john@protruth.org').id,
     },
-  })
-  await prisma.attendance.upsert({
-    where: { eventId_userId: { eventId: liveSession.id, userId: david.id } },
     update: {},
+    conflictOn: ['title', 'startsAt'],
+  })
+  await orm.Attendance.upsert({
     create: {
       eventId: liveSession.id,
       userId: david.id,
       status: AttendanceStatus.REGISTERED,
     },
+    update: {},
+    conflictOn: ['eventId', 'userId'],
   })
 
-  await prisma.teamMeeting.upsert({
-    where: {
-      title_scheduledAt: {
-        title: 'Quarterly Curriculum Review',
-        scheduledAt: new Date('2026-03-05T10:00:00Z'),
-      },
-    },
-    update: {},
-    create: {
+  const meetingScheduledAt = new Date('2026-03-05T10:00:00Z')
+  const existingMeeting = await orm.TeamMeeting
+    .where({ title: 'Quarterly Curriculum Review', scheduledAt: meetingScheduledAt })
+    .first()
+  if (!existingMeeting) {
+    const meeting = await orm.TeamMeeting.create({
       title: 'Quarterly Curriculum Review',
-      scheduledAt: new Date('2026-03-05T10:00:00Z'),
+      scheduledAt: meetingScheduledAt,
       minutes: 'Reviewed draft of Systematic Theology I. Approved for pilot.',
-      agendaItems: {
-        create: [
-          { title: 'Review Systematic Theology I draft', sequence: 1 },
-          { title: 'Plan Q2 apologetics workshops', sequence: 2 },
-        ],
-      },
-      actionItems: {
-        create: [
-          {
-            description: 'Finalize lesson 2 of Systematic Theology I.',
-            ownerId: getUser('samuel@protruth.org').id,
-            dueDate: new Date('2026-03-12T00:00:00Z'),
-          },
-        ],
-      },
-    },
-  })
+    })
+    await orm.AgendaItem.createAll([
+      { meetingId: meeting.id, title: 'Review Systematic Theology I draft', sequence: 1 },
+      { meetingId: meeting.id, title: 'Plan Q2 apologetics workshops', sequence: 2 },
+    ])
+    await orm.ActionItem.create({
+      meetingId: meeting.id,
+      description: 'Finalize lesson 2 of Systematic Theology I.',
+      ownerId: getUser('samuel@protruth.org').id,
+      dueDate: '2026-03-12',
+    })
+  }
 
-  await prisma.notification.upsert({
-    where: {
-      userId_title_message: {
-        userId: david.id,
-        title: 'Grade released',
-        message: 'Your Apologetics Module 1 Quiz has been graded.',
-      },
-    },
-    update: {},
+  await orm.Notification.upsert({
     create: {
       userId: david.id,
       title: 'Grade released',
@@ -549,9 +501,52 @@ async function main() {
       read: false,
       channel: NotificationChannel.IN_APP,
     },
+    update: {},
+    conflictOn: ['userId', 'title', 'message'],
   })
 
   console.log('Initial LMS seed completed.')
+}
+
+async function ensureCourse(
+  course: Parameters<typeof orm.Course.create>[0],
+  outcomes: { outcomeText: string; sequence: number }[],
+  modules: {
+    title: string
+    description: string | null
+    sequence: number
+    lessons: {
+      title: string
+      contentType: ContentType
+      content: string
+      duration: number
+      sequence: number
+      publishedAt?: Date | null
+    }[]
+  }[],
+) {
+  const existing = await orm.Course.where({ slug: course.slug }).first()
+  if (existing) return existing
+
+  const created = await orm.Course.create(course)
+  if (outcomes.length) {
+    await orm.CourseOutcome.createAll(outcomes.map(outcome => ({ ...outcome, courseId: created.id })))
+  }
+  for (const moduleSeed of modules) {
+    const createdModule = await orm.Module.create({
+      courseId: created.id,
+      title: moduleSeed.title,
+      description: moduleSeed.description,
+      sequence: moduleSeed.sequence,
+    })
+    if (moduleSeed.lessons.length) {
+      await orm.Lesson.createAll(moduleSeed.lessons.map(lesson => ({
+        ...lesson,
+        moduleId: createdModule.id,
+      })))
+    }
+  }
+  return created
 }
 
 main()
@@ -560,5 +555,5 @@ main()
     process.exitCode = 1
   })
   .finally(async () => {
-    await prisma.$disconnect()
+    await db.close()
   })

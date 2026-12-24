@@ -1,9 +1,11 @@
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import express from 'express'
 import cookieParser from 'cookie-parser'
 import cors from 'cors'
 import multer from 'multer'
 import type { ErrorRequestHandler } from 'express'
+import service from './service.mjs'
 import { initializeDatabase } from './config/db.js'
 import { authRouter } from './routes/auth.js'
 import { adminsRouter } from './routes/admins.js'
@@ -15,7 +17,10 @@ import { uploadsRouter } from './routes/uploads.js'
 import { roleManagementRouter } from './routes/role-management.js'
 
 const app = express()
-const port = Number(process.env.PORT || 4000)
+const port = service.port()
+// The built frontend is served from the build output, which is what the
+// deploy ships.
+const frontendDir = fileURLToPath(new URL('../public', import.meta.url))
 
 app.use(cors({ origin: true, credentials: true }))
 app.use(express.json({ limit: '36kb' }))
@@ -29,10 +34,10 @@ app.use('/api/tags', tagsRouter)
 app.use('/api/study-assistant', studyAssistantRouter)
 app.use('/api/uploads', uploadsRouter)
 app.use('/api/role-management', roleManagementRouter)
-app.use(express.static(path.resolve(process.cwd(), 'frontend/dist')))
+app.use(express.static(frontendDir))
 app.use((request, response, next) => {
   if (request.method !== 'GET' || request.path.startsWith('/api/')) return next()
-  response.sendFile(path.resolve(process.cwd(), 'frontend/dist/index.html'), error => {
+  response.sendFile(path.resolve(frontendDir, 'index.html'), error => {
     if (error) next(error)
   })
 })
@@ -66,11 +71,9 @@ initializeDatabase()
     console.error('Database initialization failed:', message)
   })
   .finally(() => {
-    if (!process.env.VERCEL) {
-      app.listen(port, '0.0.0.0', () => {
-        console.log(`Pro TRUTH LMS API listening on http://0.0.0.0:${port}`)
-      })
-    }
+    app.listen(port, '0.0.0.0', () => {
+      console.log(`Pro TRUTH LMS API listening on http://0.0.0.0:${port}`)
+    })
   })
 
 export default app

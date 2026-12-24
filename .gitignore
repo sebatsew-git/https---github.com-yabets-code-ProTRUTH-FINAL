@@ -29,3 +29,5 @@ backend/uploads/*
 
 .vercel
 .env*
+.prisma-composer/
+.alchemy/

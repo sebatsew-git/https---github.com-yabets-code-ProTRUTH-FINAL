@@ -114,7 +114,9 @@ authRouter.post('/learner/login', async (request: Request, response: Response) =
   const secret = process.env.JWT_SECRET
   if (!secret) return response.status(503).json({ error: 'Server authentication is not configured.' })
 
-  const user = await prisma.user.findUnique({ where: { email } })
+  const user = await withPrismaRetry(() =>
+    prisma.user.findUnique({ where: { email } }),
+  )
   if (!user || user.status !== UserStatus.ACTIVE || !user.passwordHash
     || !(await bcrypt.compare(password, user.passwordHash))) {
     return response.status(401).json({ error: 'Invalid email or password.' })

@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'a021cbfb3fc171431c05c8075c85b268f707d2c66acee07d063aadc9c033ffae'>;
+  StorageHashBase<'57a6d6ff638e6ee60e1ee57019ffc93388c1a298c5981c73e687aed716bceaf6'>;
 export type ExecutionHash =
-  ExecutionHashBase<'9a2fa2b41c2ea15fadd774fbc1538efeaaa9d0538f918c31230f93d395c2cc33'>;
+  ExecutionHashBase<'9c61eb0f1487ae75d6c7602a109b59ce1259f6ae0ade7f85e3d4e767059b5b4a'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -839,7 +839,9 @@ export namespace Models {
     title: FieldOutputTypes['public']['Module']['title'];
     course: public_Course;
     lessons: public_Lesson[];
-    readonly [RelationKeys]?: 'course' | 'lessons';
+    readingDocuments: public_ReadingDocument[];
+    readingParts: public_ReadingPart[];
+    readonly [RelationKeys]?: 'course' | 'lessons' | 'readingDocuments' | 'readingParts';
   };
   export type public_Notification = {
     channel: FieldOutputTypes['public']['Notification']['channel'];
@@ -872,6 +874,58 @@ export namespace Models {
     owner: public_User;
     relatedCourse: public_Course | null;
     readonly [RelationKeys]?: 'category' | 'owner' | 'relatedCourse';
+  };
+  export type public_ReadingDocument = {
+    createdAt: FieldOutputTypes['public']['ReadingDocument']['createdAt'];
+    extracted: FieldOutputTypes['public']['ReadingDocument']['extracted'];
+    fileName: FieldOutputTypes['public']['ReadingDocument']['fileName'];
+    id: FieldOutputTypes['public']['ReadingDocument']['id'];
+    mimeType: FieldOutputTypes['public']['ReadingDocument']['mimeType'];
+    moduleId: FieldOutputTypes['public']['ReadingDocument']['moduleId'];
+    original: FieldOutputTypes['public']['ReadingDocument']['original'];
+    partId: FieldOutputTypes['public']['ReadingDocument']['partId'];
+    module: public_Module;
+    part: public_ReadingPart | null;
+    readonly [RelationKeys]?: 'module' | 'part';
+  };
+  export type public_ReadingPart = {
+    content: FieldOutputTypes['public']['ReadingPart']['content'];
+    description: FieldOutputTypes['public']['ReadingPart']['description'];
+    id: FieldOutputTypes['public']['ReadingPart']['id'];
+    mandatory: FieldOutputTypes['public']['ReadingPart']['mandatory'];
+    moduleId: FieldOutputTypes['public']['ReadingPart']['moduleId'];
+    published: FieldOutputTypes['public']['ReadingPart']['published'];
+    required: FieldOutputTypes['public']['ReadingPart']['required'];
+    revisit: FieldOutputTypes['public']['ReadingPart']['revisit'];
+    sequence: FieldOutputTypes['public']['ReadingPart']['sequence'];
+    title: FieldOutputTypes['public']['ReadingPart']['title'];
+    track: FieldOutputTypes['public']['ReadingPart']['track'];
+    updatedAt: FieldOutputTypes['public']['ReadingPart']['updatedAt'];
+    documents: public_ReadingDocument[];
+    module: public_Module;
+    progress: public_ReadingPartProgress[];
+    versions: public_ReadingPartVersion[];
+    readonly [RelationKeys]?: 'documents' | 'module' | 'progress' | 'versions';
+  };
+  export type public_ReadingPartProgress = {
+    completedAt: FieldOutputTypes['public']['ReadingPartProgress']['completedAt'];
+    covered: FieldOutputTypes['public']['ReadingPartProgress']['covered'];
+    id: FieldOutputTypes['public']['ReadingPartProgress']['id'];
+    lastReadAt: FieldOutputTypes['public']['ReadingPartProgress']['lastReadAt'];
+    partId: FieldOutputTypes['public']['ReadingPartProgress']['partId'];
+    percentage: FieldOutputTypes['public']['ReadingPartProgress']['percentage'];
+    userId: FieldOutputTypes['public']['ReadingPartProgress']['userId'];
+    part: public_ReadingPart;
+    user: public_User;
+    readonly [RelationKeys]?: 'part' | 'user';
+  };
+  export type public_ReadingPartVersion = {
+    content: FieldOutputTypes['public']['ReadingPartVersion']['content'];
+    createdAt: FieldOutputTypes['public']['ReadingPartVersion']['createdAt'];
+    id: FieldOutputTypes['public']['ReadingPartVersion']['id'];
+    partId: FieldOutputTypes['public']['ReadingPartVersion']['partId'];
+    part: public_ReadingPart;
+    readonly [RelationKeys]?: 'part';
   };
   export type public_Resource = {
     author: FieldOutputTypes['public']['Resource']['author'];
@@ -940,6 +994,7 @@ export namespace Models {
     notifications: public_Notification[];
     ownedEvents: public_Event[];
     ownedQuestions: public_QuestionBankItem[];
+    readingProgress: public_ReadingPartProgress[];
     roles: public_UserRole[];
     readonly [RelationKeys]?:
       | 'actionItems'
@@ -955,6 +1010,7 @@ export namespace Models {
       | 'notifications'
       | 'ownedEvents'
       | 'ownedQuestions'
+      | 'readingProgress'
       | 'roles';
   };
   export type public_UserRole = {
@@ -995,6 +1051,10 @@ export declare const models: {
     Notification: Models.public_Notification;
     Permission: Models.public_Permission;
     QuestionBankItem: Models.public_QuestionBankItem;
+    ReadingDocument: Models.public_ReadingDocument;
+    ReadingPart: Models.public_ReadingPart;
+    ReadingPartProgress: Models.public_ReadingPartProgress;
+    ReadingPartVersion: Models.public_ReadingPartVersion;
     Resource: Models.public_Resource;
     Role: Models.public_Role;
     RolePermission: Models.public_RolePermission;
@@ -2987,6 +3047,371 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly reading_documents: {
+              columns: {
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 6 };
+                  readonly many: false;
+                };
+                readonly extracted: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly file_name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly mime_type: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly module_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly original: {
+                  readonly dataType: 'pg/bytea';
+                  readonly codecId: 'pg/bytea@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly part_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'reading_documents';
+                    readonly columns: readonly ['module_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'modules';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'reading_documents';
+                    readonly columns: readonly ['part_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'reading_parts';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly reading_part_progress: {
+              columns: {
+                readonly completed_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 6 };
+                  readonly many: false;
+                };
+                readonly covered: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly last_read_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 6 };
+                  readonly many: false;
+                };
+                readonly part_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly percentage: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly user_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'reading_part_progress_user_id_part_id_key';
+                  readonly columns: readonly ['user_id', 'part_id'];
+                  readonly unique: true;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'reading_part_progress';
+                    readonly columns: readonly ['user_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'reading_part_progress';
+                    readonly columns: readonly ['part_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'reading_parts';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly reading_part_versions: {
+              columns: {
+                readonly content: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 6 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly part_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'reading_part_versions_part_id_created_at_idx';
+                  readonly columns: readonly ['part_id', 'created_at'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'reading_part_versions';
+                    readonly columns: readonly ['part_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'reading_parts';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly reading_parts: {
+              columns: {
+                readonly content: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly description: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', ''>;
+                  };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly mandatory: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly module_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly published: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly required: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 80>;
+                  };
+                  readonly many: false;
+                };
+                readonly revisit: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly sequence: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly title: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly track: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly updated_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 6 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'reading_parts_module_id_sequence_key';
+                  readonly columns: readonly ['module_id', 'sequence'];
+                  readonly unique: true;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'reading_parts';
+                    readonly columns: readonly ['module_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'modules';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly resources: {
               columns: {
                 readonly author: {
@@ -3537,6 +3962,22 @@ type ContractBase = Omit<
     readonly question_bank_items: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'QuestionBankItem';
+    };
+    readonly reading_documents: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ReadingDocument';
+    };
+    readonly reading_part_progress: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ReadingPartProgress';
+    };
+    readonly reading_part_versions: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ReadingPartVersion';
+    };
+    readonly reading_parts: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ReadingPart';
     };
     readonly resources: { readonly namespace: 'public' & NamespaceId; readonly model: 'Resource' };
     readonly role_permissions: {
@@ -5254,6 +5695,28 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['moduleId'];
                 };
               };
+              readonly readingDocuments: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ReadingDocument';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['moduleId'];
+                };
+              };
+              readonly readingParts: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ReadingPart';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['moduleId'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'modules';
@@ -5459,6 +5922,331 @@ type ContractBase = Omit<
                 readonly resolution: { readonly column: 'resolution' };
                 readonly status: { readonly column: 'status' };
                 readonly title: { readonly column: 'title' };
+              };
+            };
+          };
+          readonly ReadingDocument: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 6 };
+                };
+              };
+              readonly extracted: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly fileName: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly mimeType: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly moduleId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly original: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bytea@1' };
+              };
+              readonly partId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly module: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Module';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['moduleId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly part: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ReadingPart';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['partId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'reading_documents';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly extracted: { readonly column: 'extracted' };
+                readonly fileName: { readonly column: 'file_name' };
+                readonly id: { readonly column: 'id' };
+                readonly mimeType: { readonly column: 'mime_type' };
+                readonly moduleId: { readonly column: 'module_id' };
+                readonly original: { readonly column: 'original' };
+                readonly partId: { readonly column: 'part_id' };
+              };
+            };
+          };
+          readonly ReadingPart: {
+            readonly fields: {
+              readonly content: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly description: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly mandatory: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly moduleId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly published: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly required: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly revisit: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly sequence: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly title: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly track: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 6 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly documents: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ReadingDocument';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['partId'];
+                };
+              };
+              readonly module: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Module';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['moduleId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly progress: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ReadingPartProgress';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['partId'];
+                };
+              };
+              readonly versions: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ReadingPartVersion';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['partId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'reading_parts';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly content: { readonly column: 'content' };
+                readonly description: { readonly column: 'description' };
+                readonly id: { readonly column: 'id' };
+                readonly mandatory: { readonly column: 'mandatory' };
+                readonly moduleId: { readonly column: 'module_id' };
+                readonly published: { readonly column: 'published' };
+                readonly required: { readonly column: 'required' };
+                readonly revisit: { readonly column: 'revisit' };
+                readonly sequence: { readonly column: 'sequence' };
+                readonly title: { readonly column: 'title' };
+                readonly track: { readonly column: 'track' };
+                readonly updatedAt: { readonly column: 'updated_at' };
+              };
+            };
+          };
+          readonly ReadingPartProgress: {
+            readonly fields: {
+              readonly completedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 6 };
+                };
+              };
+              readonly covered: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly lastReadAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 6 };
+                };
+              };
+              readonly partId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly percentage: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly part: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ReadingPart';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['partId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'reading_part_progress';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly completedAt: { readonly column: 'completed_at' };
+                readonly covered: { readonly column: 'covered' };
+                readonly id: { readonly column: 'id' };
+                readonly lastReadAt: { readonly column: 'last_read_at' };
+                readonly partId: { readonly column: 'part_id' };
+                readonly percentage: { readonly column: 'percentage' };
+                readonly userId: { readonly column: 'user_id' };
+              };
+            };
+          };
+          readonly ReadingPartVersion: {
+            readonly fields: {
+              readonly content: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 6 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly partId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly part: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ReadingPart';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['partId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'reading_part_versions';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly content: { readonly column: 'content' };
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly id: { readonly column: 'id' };
+                readonly partId: { readonly column: 'part_id' };
               };
             };
           };
@@ -5936,6 +6724,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['ownerId'];
                 };
               };
+              readonly readingProgress: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ReadingPartProgress';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
               readonly roles: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -6177,6 +6976,54 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'question_bank_items';
             readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 6 };
+          };
+          readonly ref: {
+            readonly entry: 'reading_documents';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 6 };
+          };
+          readonly ref: {
+            readonly entry: 'reading_part_progress';
+            readonly field: 'last_read_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 6 };
+          };
+          readonly ref: {
+            readonly entry: 'reading_part_versions';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 6 };
+          };
+          readonly ref: {
+            readonly entry: 'reading_parts';
+            readonly field: 'updated_at';
             readonly namespace: 'public';
           };
         },

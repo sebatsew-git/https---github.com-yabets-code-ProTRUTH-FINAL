@@ -1,0 +1,657 @@
+[
+  {
+    "id": "table.reading_documents",
+    "label": "Create table \"reading_documents\"",
+    "summary": "Creates table \"reading_documents\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "reading_documents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"reading_documents\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"reading_documents\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"reading_documents\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"reading_documents\"",
+        "sql": "CREATE TABLE \"public\".\"reading_documents\" (\n  \"created_at\" timestamptz(6) DEFAULT (now()) NOT NULL,\n  \"extracted\" jsonb,\n  \"file_name\" text NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"mime_type\" text NOT NULL,\n  \"module_id\" int4 NOT NULL,\n  \"original\" bytea,\n  \"part_id\" int4,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"reading_documents\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"reading_documents\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"reading_documents\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.reading_part_progress",
+    "label": "Create table \"reading_part_progress\"",
+    "summary": "Creates table \"reading_part_progress\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "reading_part_progress"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"reading_part_progress\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"reading_part_progress\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"reading_part_progress\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"reading_part_progress\"",
+        "sql": "CREATE TABLE \"public\".\"reading_part_progress\" (\n  \"completed_at\" timestamptz(6),\n  \"covered\" jsonb NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"last_read_at\" timestamptz(6) DEFAULT (now()) NOT NULL,\n  \"part_id\" int4 NOT NULL,\n  \"percentage\" int4 DEFAULT 0 NOT NULL,\n  \"user_id\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"reading_part_progress\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"reading_part_progress\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"reading_part_progress\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.reading_part_versions",
+    "label": "Create table \"reading_part_versions\"",
+    "summary": "Creates table \"reading_part_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "reading_part_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"reading_part_versions\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"reading_part_versions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"reading_part_versions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"reading_part_versions\"",
+        "sql": "CREATE TABLE \"public\".\"reading_part_versions\" (\n  \"content\" jsonb NOT NULL,\n  \"created_at\" timestamptz(6) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"part_id\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"reading_part_versions\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"reading_part_versions\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"reading_part_versions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.reading_parts",
+    "label": "Create table \"reading_parts\"",
+    "summary": "Creates table \"reading_parts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "reading_parts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"reading_parts\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"reading_parts\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"reading_parts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"reading_parts\"",
+        "sql": "CREATE TABLE \"public\".\"reading_parts\" (\n  \"content\" jsonb NOT NULL,\n  \"description\" text DEFAULT '' NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"mandatory\" bool DEFAULT true NOT NULL,\n  \"module_id\" int4 NOT NULL,\n  \"published\" bool DEFAULT false NOT NULL,\n  \"required\" int4 DEFAULT 80 NOT NULL,\n  \"revisit\" bool DEFAULT true NOT NULL,\n  \"sequence\" int4 NOT NULL,\n  \"title\" text NOT NULL,\n  \"track\" bool DEFAULT true NOT NULL,\n  \"updated_at\" timestamptz(6) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"reading_parts\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"reading_parts\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"reading_parts\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.reading_part_progress.reading_part_progress_user_id_part_id_key",
+    "label": "Create index \"reading_part_progress_user_id_part_id_key\" on \"reading_part_progress\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "reading_part_progress_user_id_part_id_key",
+        "table": "reading_part_progress"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"reading_part_progress_user_id_part_id_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"reading_part_progress_user_id_part_id_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"reading_part_progress_user_id_part_id_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"reading_part_progress_user_id_part_id_key\"",
+        "sql": "CREATE UNIQUE INDEX \"reading_part_progress_user_id_part_id_key\" ON \"public\".\"reading_part_progress\" (\"user_id\", \"part_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"reading_part_progress_user_id_part_id_key\" exists on \"reading_part_progress\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"reading_part_progress_user_id_part_id_key\"",
+          "i",
+          "I",
+          "\"public\".\"reading_part_progress\"",
+          "btree",
+          "[\"user_id\",\"part_id\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.reading_part_versions.reading_part_versions_part_id_created_at_idx",
+    "label": "Create index \"reading_part_versions_part_id_created_at_idx\" on \"reading_part_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "reading_part_versions_part_id_created_at_idx",
+        "table": "reading_part_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"reading_part_versions_part_id_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"reading_part_versions_part_id_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"reading_part_versions_part_id_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"reading_part_versions_part_id_created_at_idx\"",
+        "sql": "CREATE INDEX \"reading_part_versions_part_id_created_at_idx\" ON \"public\".\"reading_part_versions\" (\"part_id\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"reading_part_versions_part_id_created_at_idx\" exists on \"reading_part_versions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"reading_part_versions_part_id_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"reading_part_versions\"",
+          "btree",
+          "[\"part_id\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.reading_parts.reading_parts_module_id_sequence_key",
+    "label": "Create index \"reading_parts_module_id_sequence_key\" on \"reading_parts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "reading_parts_module_id_sequence_key",
+        "table": "reading_parts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"reading_parts_module_id_sequence_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"reading_parts_module_id_sequence_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"reading_parts_module_id_sequence_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"reading_parts_module_id_sequence_key\"",
+        "sql": "CREATE UNIQUE INDEX \"reading_parts_module_id_sequence_key\" ON \"public\".\"reading_parts\" (\"module_id\", \"sequence\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"reading_parts_module_id_sequence_key\" exists on \"reading_parts\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"reading_parts_module_id_sequence_key\"",
+          "i",
+          "I",
+          "\"public\".\"reading_parts\"",
+          "btree",
+          "[\"module_id\",\"sequence\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.reading_documents.reading_documents_module_id_fkey",
+    "label": "Add foreign key \"reading_documents_module_id_fkey\" on \"reading_documents\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "reading_documents_module_id_fkey",
+        "table": "reading_documents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"reading_documents_module_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "reading_documents_module_id_fkey",
+          "public",
+          "\"public\".\"reading_documents\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"reading_documents_module_id_fkey\" on \"reading_documents\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"reading_documents_module_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"reading_documents\"\nADD CONSTRAINT \"reading_documents_module_id_fkey\"\nFOREIGN KEY (\"module_id\")\nREFERENCES \"public\".\"modules\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"reading_documents_module_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "reading_documents_module_id_fkey",
+          "public",
+          "\"public\".\"reading_documents\"",
+          "f",
+          "[\"module_id\"]",
+          "\"public\".\"modules\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.reading_documents.reading_documents_part_id_fkey",
+    "label": "Add foreign key \"reading_documents_part_id_fkey\" on \"reading_documents\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "reading_documents_part_id_fkey",
+        "table": "reading_documents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"reading_documents_part_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "reading_documents_part_id_fkey",
+          "public",
+          "\"public\".\"reading_documents\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"reading_documents_part_id_fkey\" on \"reading_documents\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"reading_documents_part_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"reading_documents\"\nADD CONSTRAINT \"reading_documents_part_id_fkey\"\nFOREIGN KEY (\"part_id\")\nREFERENCES \"public\".\"reading_parts\" (\"id\")\nON DELETE SET NULL\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"reading_documents_part_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "reading_documents_part_id_fkey",
+          "public",
+          "\"public\".\"reading_documents\"",
+          "f",
+          "[\"part_id\"]",
+          "\"public\".\"reading_parts\"",
+          "[\"id\"]",
+          "n",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.reading_part_progress.reading_part_progress_user_id_fkey",
+    "label": "Add foreign key \"reading_part_progress_user_id_fkey\" on \"reading_part_progress\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "reading_part_progress_user_id_fkey",
+        "table": "reading_part_progress"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"reading_part_progress_user_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "reading_part_progress_user_id_fkey",
+          "public",
+          "\"public\".\"reading_part_progress\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"reading_part_progress_user_id_fkey\" on \"reading_part_progress\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"reading_part_progress_user_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"reading_part_progress\"\nADD CONSTRAINT \"reading_part_progress_user_id_fkey\"\nFOREIGN KEY (\"user_id\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"reading_part_progress_user_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "reading_part_progress_user_id_fkey",
+          "public",
+          "\"public\".\"reading_part_progress\"",
+          "f",
+          "[\"user_id\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.reading_part_progress.reading_part_progress_part_id_fkey",
+    "label": "Add foreign key \"reading_part_progress_part_id_fkey\" on \"reading_part_progress\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "reading_part_progress_part_id_fkey",
+        "table": "reading_part_progress"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"reading_part_progress_part_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "reading_part_progress_part_id_fkey",
+          "public",
+          "\"public\".\"reading_part_progress\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"reading_part_progress_part_id_fkey\" on \"reading_part_progress\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"reading_part_progress_part_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"reading_part_progress\"\nADD CONSTRAINT \"reading_part_progress_part_id_fkey\"\nFOREIGN KEY (\"part_id\")\nREFERENCES \"public\".\"reading_parts\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"reading_part_progress_part_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "reading_part_progress_part_id_fkey",
+          "public",
+          "\"public\".\"reading_part_progress\"",
+          "f",
+          "[\"part_id\"]",
+          "\"public\".\"reading_parts\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.reading_part_versions.reading_part_versions_part_id_fkey",
+    "label": "Add foreign key \"reading_part_versions_part_id_fkey\" on \"reading_part_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "reading_part_versions_part_id_fkey",
+        "table": "reading_part_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"reading_part_versions_part_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "reading_part_versions_part_id_fkey",
+          "public",
+          "\"public\".\"reading_part_versions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"reading_part_versions_part_id_fkey\" on \"reading_part_versions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"reading_part_versions_part_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"reading_part_versions\"\nADD CONSTRAINT \"reading_part_versions_part_id_fkey\"\nFOREIGN KEY (\"part_id\")\nREFERENCES \"public\".\"reading_parts\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"reading_part_versions_part_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "reading_part_versions_part_id_fkey",
+          "public",
+          "\"public\".\"reading_part_versions\"",
+          "f",
+          "[\"part_id\"]",
+          "\"public\".\"reading_parts\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.reading_parts.reading_parts_module_id_fkey",
+    "label": "Add foreign key \"reading_parts_module_id_fkey\" on \"reading_parts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "reading_parts_module_id_fkey",
+        "table": "reading_parts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"reading_parts_module_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "reading_parts_module_id_fkey",
+          "public",
+          "\"public\".\"reading_parts\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"reading_parts_module_id_fkey\" on \"reading_parts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"reading_parts_module_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"reading_parts\"\nADD CONSTRAINT \"reading_parts_module_id_fkey\"\nFOREIGN KEY (\"module_id\")\nREFERENCES \"public\".\"modules\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"reading_parts_module_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "reading_parts_module_id_fkey",
+          "public",
+          "\"public\".\"reading_parts\"",
+          "f",
+          "[\"module_id\"]",
+          "\"public\".\"modules\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  }
+]

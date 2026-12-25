@@ -209,6 +209,7 @@ model User {
   createdCourses  Course[]              @relation("CourseCreator")
   enrollments     Enrollment[]
   lessonProgress  LessonProgress[]
+  readingProgress ReadingPartProgress[]
   discussions     Discussion[]          @relation("DiscussionAuthor")
   discussionReplies DiscussionReply[]   @relation("DiscussionReplyAuthor")
   ownedQuestions  QuestionBankItem[]    @relation("QuestionOwner")
@@ -307,9 +308,74 @@ model Module {
   sequence    Int
   course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
   lessons     Lesson[]
+  readingParts ReadingPart[]
+  readingDocuments ReadingDocument[]
 
   @@unique([courseId, sequence])
   @@map("modules")
+}
+
+model ReadingPart {
+  id          Int      @id @default(autoincrement())
+  moduleId    Int      @map("module_id")
+  title       String
+  description String   @default("")
+  content     Json
+  sequence    Int
+  required    Int      @default(80)
+  mandatory   Boolean  @default(true)
+  revisit     Boolean  @default(true)
+  track       Boolean  @default(true)
+  published   Boolean  @default(false)
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  module      Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  progress    ReadingPartProgress[]
+  versions    ReadingPartVersion[]
+  documents   ReadingDocument[]
+
+  @@unique([moduleId, sequence])
+  @@map("reading_parts")
+}
+
+model ReadingPartProgress {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @map("user_id")
+  partId      Int      @map("part_id")
+  covered     Json
+  percentage  Int      @default(0)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+  lastReadAt  DateTime @default(now()) @map("last_read_at") @db.Timestamptz(6)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  part        ReadingPart @relation(fields: [partId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, partId])
+  @@map("reading_part_progress")
+}
+
+model ReadingPartVersion {
+  id        Int      @id @default(autoincrement())
+  partId    Int      @map("part_id")
+  content   Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  part      ReadingPart @relation(fields: [partId], references: [id], onDelete: Cascade)
+
+  @@index([partId, createdAt])
+  @@map("reading_part_versions")
+}
+
+model ReadingDocument {
+  id           Int      @id @default(autoincrement())
+  moduleId     Int      @map("module_id")
+  partId       Int?     @map("part_id")
+  fileName     String   @map("file_name")
+  mimeType     String   @map("mime_type")
+  original     Bytes?
+  extracted    Json?
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  module       Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  part         ReadingPart? @relation(fields: [partId], references: [id], onDelete: SetNull)
+
+  @@map("reading_documents")
 }
 
 model Lesson {

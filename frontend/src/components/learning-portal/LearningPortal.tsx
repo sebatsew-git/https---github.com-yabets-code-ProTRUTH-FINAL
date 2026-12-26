@@ -8,6 +8,7 @@ import StudyAssistant from './StudyAssistant.tsx'
 import FileUploadCenter from '../FileUploadCenter.tsx'
 import RoleManagement from '../RoleManagement.tsx'
 import CurriculumStudio from '../curriculum/CurriculumStudio.tsx'
+import { LiveAssessmentList, LiveCourseCatalog, LiveResourceLibrary } from './LiveCatalog'
 
 const paths = {
   logo: 'M4 5c4-1 6 0 8 2 2-2 4-3 8-2v13c-4-1-6 0-8 2-2-2-4-3-8-2ZM12 7v13M7 9l2 1m-2 3 2 1m6-4 2-1m-2 5 2-1',
@@ -289,7 +290,8 @@ export default function LearningPortal({ initialTime, access }: { initialTime: n
       return <>{heading('Access restricted', 'Your account does not have permission to view this section.')}</>
     }
     if (page === 'Dashboard') return dashboard()
-    if (page === 'My Learning' || page === 'Course Catalogue') {
+    if (page === 'Course Catalogue') return <LiveCourseCatalog />
+    if (page === 'My Learning') {
       const mine = page === 'My Learning'
       const filters = mine ? ['All', 'In progress', 'Completed'] : ['All', ...new Set(catalogue.map(item => item.category))]
       const items = (mine ? enrolled : catalogue).filter(item => matches(item.title, item.category, item.instructor) && (filter === 'All' || (mine ? (filter === 'Completed' ? percent(item) === 100 : percent(item) < 100) : item.category === filter)))
@@ -464,11 +466,8 @@ export default function LearningPortal({ initialTime, access }: { initialTime: n
       const filtered = questions.filter(item => filter === 'All' || filter === item.status)
       return <>{heading(page, 'Follow difficult questions as they are researched and answered.', hasPermission('question:create') && <button className={button} onClick={() => setModal({ kind: 'question' })}>Add question</button>)}<label className="mb-4 block max-w-xs"><span className="sr-only">Filter by status</span><select className={field} value={filter} onChange={event => setFilter(event.target.value)}>{['All', ...statuses].map(status => <option key={status}>{status}</option>)}</select></label>{filtered.length ? <div className={panel}>{filtered.map(item => row(item.title, item.status, hasPermission('question:update') ? <select aria-label={`Status for ${item.title}`} className={`${field} max-w-48`} value={item.status} onChange={event => setQuestions(questions.map(question => question === item ? { ...question, status: event.target.value } : question))}>{statuses.map(status => <option key={status}>{status}</option>)}</select> : <Pill>{item.status}</Pill>, 'help'))}</div> : empty('No questions with this status.')}</>
     }
-    if (page === 'Assessments') return <>{heading(page, 'View deadlines, complete assessments and review your submissions.')}<div className={panel}>{assessmentSeed.map((item, index) => row(item.title, `${item.course} · ${item.type} · Due ${dateText(atDay(item.days))}`, <button className={lightButton} onClick={() => setModal({ kind: 'assessment', index })}>{item.id in submissions ? 'View submission' : 'Start assessment'}</button>, 'clipboard'))}</div>{hasPermission('assessment:submit') && <section className="mt-6"><h2 className="mb-3 text-xl font-bold">Assignment files</h2><FileUploadCenter roles={access.roles} /></section>}</>
-    if (page === 'Resource Library') {
-      const items = resources.filter(item => matches(item.title, item.type, item.author))
-      return <>{heading(page, 'Study guides and reference material for your courses.')}<div className="mb-4">{searchBox('Search resources')}</div>{items.length ? <div className={panel}>{items.map(item => row(item.title, `${item.author} · ${item.type}`, <button className={link} onClick={() => setModal({ kind: 'resource', index: resources.indexOf(item) })}>Preview <Icon name="arrow" size={16} /></button>, 'folder'))}</div> : empty('No resources match your search.')}</>
-    }
+    if (page === 'Assessments') return <><LiveAssessmentList />{hasPermission('assessment:submit') && <section className="mt-6"><h2 className="mb-3 text-xl font-bold">Assignment files</h2><FileUploadCenter roles={access.roles} /></section>}</>
+    if (page === 'Resource Library') return <LiveResourceLibrary />
     if (page === 'Calendar' || page === 'Team Meetings') {
       const team = page === 'Team Meetings'
       const canReadEvents = hasPermission(team ? 'meeting:read' : 'event:read')

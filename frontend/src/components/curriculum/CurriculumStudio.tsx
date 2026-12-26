@@ -2,6 +2,7 @@
 import React, { useMemo, useState } from "react";
 import "./CurriculumStudio.css";
 import ModuleReadingWorkspace from './ModuleReadingWorkspace';
+import CourseReadingPreview from './CourseReadingPreview';
 
 const seed = [
  {id:"c1",code:"PT-101",title:"Foundations of Christian Apologetics",level:"Foundation",status:"Published",description:"A guided introduction to the biblical basis, purpose, methods, and practice of Christian apologetics.",outcomes:["Explain the biblical basis and purpose of apologetics.","Distinguish major apologetic approaches.","Respond with wisdom, gentleness, and clarity."],modules:[
@@ -20,21 +21,29 @@ const seedResources = [
  {id:"r6",title:"Argument Mapping Practice",type:"Interactive",owner:"Learning Design Team",format:"Interactive activity",visibility:"Learner library",tags:"logic, practice"}
 ];
 const Status = ({value}) => <span className={"status "+value.toLowerCase()}>{value}</span>;
+const draftKey = 'protruth.curriculum.local-draft.v1';
+function loadLocalDraft() {
+  try {
+    const draft = JSON.parse(localStorage.getItem(draftKey) || 'null');
+    return draft && Array.isArray(draft.courses) && draft.courses.length && Array.isArray(draft.resources) ? draft : null;
+  } catch { return null; }
+}
 
 export default function CurriculumStudio(){
- const [courses,setCourses]=useState(seed),[resources,setResources]=useState(seedResources);
- const [courseId,setCourseId]=useState("c1"),[lessonId,setLessonId]=useState("l1");
+ const [draft]=useState(loadLocalDraft);
+ const [courses,setCourses]=useState(draft?.courses || seed),[resources,setResources]=useState(draft?.resources || seedResources);
+ const [courseId,setCourseId]=useState(draft?.courses[0]?.id || "c1"),[lessonId,setLessonId]=useState(draft?.courses[0]?.modules[0]?.lessons[0]?.id || "l1");
  const [tab,setTab]=useState("builder"),[courseSearch,setCourseSearch]=useState(""),[resourceSearch,setResourceSearch]=useState("");
  const [modal,setModal]=useState(""),[courseTitle,setCourseTitle]=useState(""),[lessonTitle,setLessonTitle]=useState(""),[resourceTitle,setResourceTitle]=useState(""),[resourceType,setResourceType]=useState("Document");
- const [notice,setNotice]=useState("All changes saved"),[dirty,setDirty]=useState(false),[mobilePreview,setMobilePreview]=useState(false);
+ const [notice,setNotice]=useState("Local draft workspace"),[dirty,setDirty]=useState(false),[mobilePreview,setMobilePreview]=useState(false);
  const course=courses.find(c=>c.id===courseId)||courses[0];
  const lessons=course.modules.flatMap(m=>m.lessons);
  const lesson=lessons.find(l=>l.id===lessonId)||lessons[0];
  const counts=useMemo(()=>{const ls=courses.flatMap(c=>c.modules.flatMap(m=>m.lessons));return {courses:courses.length,lessons:ls.length,ready:ls.filter(l=>l.status==="Ready").length,review:courses.filter(c=>c.status==="Review").length}},[courses]);
  const changeCourse=patch=>{setCourses(old=>old.map(c=>c.id===courseId?{...c,...patch}:c));setDirty(true);setNotice("Unsaved changes")};
  const changeLesson=patch=>{if(!lesson)return;setCourses(old=>old.map(c=>c.id!==courseId?c:{...c,modules:c.modules.map(m=>({...m,lessons:m.lessons.map(l=>l.id===lesson.id?{...l,...patch}:l)}))}));setDirty(true);setNotice("Unsaved changes")};
- const save=async()=>{setNotice("Saving…");await new Promise(r=>setTimeout(r,250));setDirty(false);setNotice("Draft saved just now")};
- const publish=()=>{setCourses(old=>old.map(c=>c.id===courseId?{...c,status:"Published"}:c));setDirty(false);setNotice("Course published successfully")};
+ const save=()=>{try{localStorage.setItem(draftKey,JSON.stringify({courses,resources}));setDirty(false);setNotice("Draft saved in this browser");}catch{setNotice("Could not save the local draft. Browser storage may be full.")}};
+ const publish=()=>{setNotice("Publishing requires a connected curriculum backend. Your draft remains in this browser.")};
  const review=()=>{setCourses(old=>old.map(c=>c.id===courseId?{...c,status:"Review"}:c));setNotice("Submitted to review queue")};
  const addLesson=()=>{if(!lessonTitle.trim())return;const l={id:"l"+Date.now(),title:lessonTitle.trim(),type:"Reading",duration:"20 min",status:"Draft",resources:[]};const modules=course.modules.length?course.modules.map((m,i)=>i?m:{...m,lessons:[...m.lessons,l]}):[{id:"m"+Date.now(),title:"New module",lessons:[l]}];setCourses(old=>old.map(c=>c.id===courseId?{...c,modules}:c));setLessonId(l.id);setLessonTitle("");setModal("");setDirty(true);setNotice("Lesson added")};
  const addCourse=()=>{if(!courseTitle.trim())return;const c={id:"c"+Date.now(),code:"PT-"+(courses.length+101),title:courseTitle.trim(),level:"Foundation",status:"Draft",description:"",outcomes:[],modules:[]};setCourses(old=>[...old,c]);setCourseId(c.id);setCourseTitle("");setModal("");setNotice("Course created")};
@@ -65,7 +74,7 @@ export default function CurriculumStudio(){
     </div>}
     {tab === "builder" && <ModuleReadingWorkspace key={course.id} modules={course.modules} onChange={modules => changeCourse({ modules })} />}
     {tab==="resources"&&<section className="panel wide-panel"><div className="panel-head"><div><h2>Resource library</h2><p>Manage materials available to designers and learners.</p></div><button className="primary" onClick={()=>setModal("resource")}>＋ Add resource</button></div><div className="resource-tools"><input className="search" placeholder="Search title, author, tags..." value={resourceSearch} onChange={e=>setResourceSearch(e.target.value)}/><span>All resource types</span><span>All visibility</span></div><div className="table-scroll"><table><thead><tr><th>RESOURCE</th><th>TYPE</th><th>OWNER</th><th>VISIBILITY</th><th>ACTIONS</th></tr></thead><tbody>{visibleResources.map(r=><tr key={r.id}><td><b className="file-icon">▤</b><strong>{r.title}</strong><small>{r.format}</small></td><td>{r.type}</td><td>{r.owner}</td><td><span className={"visibility "+(r.visibility==="Designer only"?"private":"")}>{r.visibility}</span></td><td><button className="mini-action" onClick={()=>attach(r.id)}>＋ Attach to selected lesson</button><button className="mini-action remove" onClick={()=>setResources(old=>old.filter(x=>x.id!==r.id))}>Remove</button></td></tr>)}</tbody></table>{!visibleResources.length&&<div className="empty">No resources found.</div>}</div><div className="info">ⓘ <span><b>Access control:</b> Learner library resources can be displayed to enrolled students. Designer-only materials remain private until their visibility is changed.</span></div></section>}
-    {tab==="preview"&&<section className="panel wide-panel"><div className="panel-head"><div><h2>Student learning page preview</h2><p>Inspect the learner-facing page before publishing.</p></div><button className="outline" onClick={()=>setMobilePreview(!mobilePreview)}>{mobilePreview?"Desktop preview":"Mobile preview"}</button></div><div className={"student-preview "+(mobilePreview?"mobile":"")}><div className="student-hero"><small>PRO TRUTH LEARNING</small><h2>{course.title}</h2><p>{course.description}</p><div className="progress">Course progress <b>0%</b><i/></div></div><div className="student-body"><div><label className="eyebrow">YOUR LEARNING PATH</label><h3>Course content</h3>{course.modules.map((m,i)=><div className="student-module" key={m.id}><b>Module {i+1} · {m.title}</b>{m.lessons.map(l=><div className="student-lesson" key={l.id}><span>▷</span><strong>{l.title}</strong><small>{l.type} · {l.duration}</small></div>)}</div>)}</div><aside><h3>About this course</h3><p>{course.description}</p><h4>Learning outcomes</h4>{course.outcomes.map(o=><p>✓ {o}</p>)}<h4>Course resources</h4>{resources.filter(r=>r.visibility==="Learner library").slice(0,4).map(r=><p>▤ {r.title}</p>)}</aside></div></div><div className="preview-foot"><small>Preview only. Actual access follows publication and enrolment rules.</small><button className="primary" onClick={publish}>Publish learner page</button></div></section>}
+    {tab === "preview" && <CourseReadingPreview courses={courses} courseId={courseId} onCourseChange={setCourseId} />}
     {tab==="quality"&&<section className="panel wide-panel"><div className="panel-head"><div><h2>Quality control & publishing</h2><p>Review course readiness before release.</p></div><Status value={course.status}/></div><div className="checks">{[["Course information","Title, description, level, and audience are present.","Complete"],["Learning outcomes",`${course.outcomes.length} outcomes defined.`,"Complete"],["Lesson readiness",`${lessons.filter(l=>l.status!=="Ready").length} lesson(s) still need preparation or review.`,"Check"],["Resource links",`${lessons.reduce((n,l)=>n+(l.resources?.length||0),0)} resource attachments across lessons.`,"Complete"]].map(([a,b,c])=><div className="check" key={a}><b>{c==="Complete"?"✓":"!"}</b><span><strong>{a}</strong><small>{b}</small></span><Status value={c==="Complete"?"Ready":"Review"}/></div>)}</div><div className="publish-box"><span><h3>Ready to move this course forward?</h3><p>Save your work, submit it for academic review, or publish it to the student learning environment.</p></span><div><button className="outline" onClick={save}>Save draft</button><button className="outline" onClick={review}>Submit for review</button><button className="primary" onClick={publish}>Publish course ↗</button></div></div><div className="archive"><span><b>Archive course</b><small>Remove from active listings while retaining learner records in the backend.</small></span><button onClick={()=>{setCourses(old=>old.map(c=>c.id===courseId?{...c,status:"Archived"}:c));setNotice("Course archived")}}>Archive</button></div></section>}
    </div>
   </main>

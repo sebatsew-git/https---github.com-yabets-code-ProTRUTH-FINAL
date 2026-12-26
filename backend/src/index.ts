@@ -15,6 +15,7 @@ import { tagsRouter } from './routes/tags.js'
 import { studyAssistantRouter } from './routes/study-assistant.js'
 import { uploadsRouter } from './routes/uploads.js'
 import { roleManagementRouter } from './routes/role-management.js'
+import { catalogRouter } from './routes/catalog.js'
 
 const app = express()
 const port = service.port()
@@ -34,6 +35,7 @@ app.use('/api/tags', tagsRouter)
 app.use('/api/study-assistant', studyAssistantRouter)
 app.use('/api/uploads', uploadsRouter)
 app.use('/api/role-management', roleManagementRouter)
+app.use('/api/catalog', catalogRouter)
 app.use(express.static(frontendDir))
 app.use((request, response, next) => {
   if (request.method !== 'GET' || request.path.startsWith('/api/')) return next()

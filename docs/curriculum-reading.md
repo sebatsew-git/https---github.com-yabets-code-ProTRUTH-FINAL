@@ -10,7 +10,7 @@ The Prisma schema adds `ReadingPart`, `ReadingPartProgress`, `ReadingPartVersion
 
 ## Current limitations
 
-The editor currently holds changes in the curriculum workspace state. The new tables are not connected to the editor or the student portal. Saving, publishing, document retention and progress persistence still need backend integration. The simulation does not enforce access to real student content. The migration has not been applied to a database.
+Use **Save changes** to store a draft in this browser. The new tables are not connected to the editor or the student portal. Publishing, document retention and student progress persistence still need backend integration. The simulation does not enforce access to real student content. The migration has not been applied to a database.
 
 ## Run locally
 

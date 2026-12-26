@@ -20,7 +20,7 @@ export default function ModuleReadingWorkspace({ modules, onChange }: { modules:
     onChange([...modules, item]); setSelected(item.id)
   }
   return <div className="reading-studio">
-    <div className="reading-heading"><div><h2>Module content</h2><p>Select a module to manage its reading parts. Changes currently remain in this workspace session.</p></div>
+    <div className="reading-heading"><div><h2>Module content</h2><p>Select a module to manage its reading parts. Use Save changes to keep a draft in this browser.</p></div>
       <button onClick={add}>＋ Add module</button></div>
     <div className="reading-actions"><label>Module <select value={module?.id ?? ''} onChange={e => setSelected(e.target.value)}>
       {modules.map((item, i) => <option key={item.id} value={item.id}>{i + 1}. {item.title}</option>)}</select></label>

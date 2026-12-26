@@ -28,6 +28,7 @@ export type ReadingPart = {
 const extensions = [StarterKit, TextAlign.configure({ types: ['heading', 'paragraph'] }),
   TextStyle, Color, Highlight.configure({ multicolor: true }), Image,
   Table.configure({ resizable: true }), TableRow, TableHeader, TableCell]
+export { extensions as readingExtensions }
 const emptyDoc = (): JSONContent => ({ type: 'doc', content: [{ type: 'paragraph' }] })
 const newPart = (title: string): ReadingPart => ({ id: crypto.randomUUID(), title, description: '',
   content: emptyDoc(), required: 80, mandatory: true, revisit: true, track: true, published: false, versions: [] })

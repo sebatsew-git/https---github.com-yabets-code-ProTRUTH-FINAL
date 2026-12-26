@@ -10,6 +10,7 @@ import Portal from './pages/Portal'
 import NotFound from './pages/NotFound'
 import About from './pages/About'
 import Preview from './pages/Preview'
+import { Contact, Programmes } from './pages/PublicInformation'
 
 export default function App() {
   return (
@@ -19,6 +20,8 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/about" element={<About />} />
           <Route path="/preview" element={<Preview />} />
+          <Route path="/programmes" element={<Programmes />} />
+          <Route path="/contact" element={<Contact />} />
           <Route path="/login" element={<Login />} />
           <Route path="/change-password" element={<ChangePassword />} />
           <Route path="/signup" element={<SignUp />} />

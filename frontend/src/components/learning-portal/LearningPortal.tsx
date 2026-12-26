@@ -9,6 +9,9 @@ import FileUploadCenter from '../FileUploadCenter.tsx'
 import RoleManagement from '../RoleManagement.tsx'
 import CurriculumStudio from '../curriculum/CurriculumStudio.tsx'
 import { LiveAssessmentList, LiveCourseCatalog, LiveResourceLibrary } from './LiveCatalog'
+import WorkspaceStructure from './WorkspaceStructure'
+import PageSections from './PageSections'
+import { workspaceLocations } from './portalStructureData'
 
 const paths = {
   logo: 'M4 5c4-1 6 0 8 2 2-2 4-3 8-2v13c-4-1-6 0-8 2-2-2-4-3-8-2ZM12 7v13M7 9l2 1m-2 3 2 1m6-4 2-1m-2 5 2-1',
@@ -147,6 +150,7 @@ export default function LearningPortal({ initialTime, access }: { initialTime: n
   useEffect(() => { setToday(Date.now()) }, [])
   const atDay = (days: number) => { const date = new Date(today); date.setUTCDate(date.getUTCDate() + days); return date }
   const [page, setPage] = useState(initialPage)
+  const [workspace, setWorkspace] = useState<string | null>(null)
   const [mobile, setMobile] = useState(false)
   const [name, setName] = useState(access.user.name)
   const [email, setEmail] = useState(access.user.email)
@@ -184,6 +188,7 @@ export default function LearningPortal({ initialTime, access }: { initialTime: n
       return
     }
     setPage(next)
+    setWorkspace(null)
     setSearch('')
     setFilter('All')
     setMobile(false)
@@ -588,8 +593,14 @@ export default function LearningPortal({ initialTime, access }: { initialTime: n
   }
 
   function navButton(title: string, icon: Glyph) {
-    const active = page === title || (page === 'Course Details' && title === (course.id in completed ? 'My Learning' : 'Course Catalogue'))
-    return <button key={title} aria-current={active ? 'page' : undefined} onClick={() => go(title)} className={`relative flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm ${active ? 'bg-[#283953] font-bold text-[#f6d898] before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r before:bg-[#e8c078]' : 'text-[#d4dfed] hover:bg-[#23344e] hover:text-white'}`}><Icon name={icon} size={18} />{title}</button>
+    const active = !workspace && (page === title || (page === 'Course Details' && title === (course.id in completed ? 'My Learning' : 'Course Catalogue')))
+    return <div key={title}><button aria-current={active ? 'page' : undefined} onClick={() => go(title)} className={`relative flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm ${active ? 'bg-[#283953] font-bold text-[#f6d898] before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r before:bg-[#e8c078]' : 'text-[#d4dfed] hover:bg-[#23344e] hover:text-white'}`}><Icon name={icon} size={18} />{title}</button>
+      {(workspaceLocations[title] ?? []).map(name => <button key={name} aria-current={workspace === name ? 'page' : undefined}
+        onClick={() => { go(title); setWorkspace(name) }}
+        className={`ml-6 flex min-h-10 w-[calc(100%-1.5rem)] items-center gap-2 rounded-lg px-2 text-left text-xs ${workspace === name ? 'bg-[#283953] font-bold text-[#f6d898]' : 'text-[#bdcde0] hover:bg-[#23344e] hover:text-white'}`}>
+        <span aria-hidden="true" className="h-3 w-2 shrink-0 border-b border-l border-[#72849d]" />{name}
+      </button>)}
+    </div>
   }
   return <div className="lms-app-shell min-h-dvh bg-[#f3f7fb] text-[#142239]">
     {mobile && <button aria-label="Close navigation" onClick={() => setMobile(false)} className="fixed inset-0 z-20 bg-[#0c1728]/60 lg:hidden" />}
@@ -600,7 +611,7 @@ export default function LearningPortal({ initialTime, access }: { initialTime: n
     </aside>
     <div className="min-w-0 lg:ml-[238px]">
       <header className="border-b border-[#e4e8ef] bg-white"><div className="mx-auto flex min-h-[68px] max-w-[1570px] items-center justify-between gap-2 px-4 sm:px-7 xl:px-9"><div className="flex min-w-0 items-center gap-2 text-sm"><button aria-label="Open navigation" aria-expanded={mobile} aria-controls="site-navigation" onClick={() => setMobile(true)} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-[#edf2f8] lg:hidden"><Icon name="menu" /></button><span className={`hidden sm:inline ${muted}`}>{staffNav.some(item => item.title === page) ? 'Training Workspace' : adminNav.some(item => item.title === page) ? 'Administration' : filesNav.some(item => item.title === page) ? 'File Workspace' : 'Member Portal'}</span><span className={`hidden sm:inline ${muted}`}><Icon name="chevron" size={13} /></span><span aria-current="page" className="font-bold">{page}</span></div><div className="flex shrink-0 items-center gap-1 sm:gap-3"><span className={`hidden items-center gap-2 text-sm md:flex ${muted}`}><Icon name="calendar" size={17} />{dateText(atDay(0), { weekday: 'short', month: 'short', day: 'numeric' })}</span><button aria-label={`Notifications, ${notices.length - read.length} unread`} onClick={() => go('Notifications')} className="relative grid size-11 place-items-center rounded-lg hover:bg-[#edf2f8]"><Icon name="bell" size={20} />{read.length < notices.length && <span className="absolute top-2.5 right-2.5 size-2 rounded-full border border-white bg-[#a66b27]" />}</button><div className="h-7 w-px bg-[#e4e8ef]" /><button aria-label="Open account menu" onClick={() => setModal({ kind: 'account' })} className="flex min-h-11 items-center gap-2 rounded-lg px-1.5 text-left hover:bg-[#edf2f8]"><span className="grid size-[34px] shrink-0 place-items-center rounded-full bg-[#e9eef7] text-xs font-bold text-[#294765]">{initials}</span><span className="hidden max-w-[135px] truncate text-sm font-bold sm:block">{name}</span><Icon name="down" size={14} /></button></div></div></header>
-      <main className="mx-auto max-w-[1570px] px-4 pt-5 pb-8 sm:px-7 xl:px-9 xl:pt-6">{renderPage()}<footer className={`mt-7 border-t border-[#e3e7ef] pt-4 text-sm ${muted}`}>Pro TRUTH LMS · Access is determined by your assigned roles.</footer></main>
+      <main className="mx-auto max-w-[1570px] px-4 pt-5 pb-8 sm:px-7 xl:px-9 xl:pt-6">{workspace ? <WorkspaceStructure key={workspace} title={workspace} /> : <PageSections key={page} page={page}>{renderPage()}</PageSections>}<footer className={`mt-7 border-t border-[#e3e7ef] pt-4 text-sm ${muted}`}>Pro TRUTH LMS · Access is determined by your assigned roles.</footer></main>
     </div>
     <StudyAssistant context={page === 'Course Details' ? { course: course.title, summary: course.summary, lesson: hasPermission('progress:read') && course.id in completed ? course.lessons[lesson] : undefined } : undefined} />
     {renderModal()}

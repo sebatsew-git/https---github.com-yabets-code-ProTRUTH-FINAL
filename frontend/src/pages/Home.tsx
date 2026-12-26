@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { HomeProgrammeSections, PublicLinks } from './PublicInformation'
 
 const mission = '1ኛ ጴጥሮስ 3፥15ን በመክተል፣ አማኞች ስለ ክርስቲያናዊ እምነታቸው በቅዱስ ቃሉ፣ በሥነ-መለኮት፣ በታሪክ እና በፍልስፍና እውቀት በመታጠቅ ለሚነሱ ጥያቄዎችና ተቃውሞዎች በጥበብ፣ በድፍረት፣ በየዋህነት እና በፍቅር መልስ መስጠት። በዚህም ለአደባባይና ለግል ውይይቶች ብቁ የሆኑ፣ እምነታቸውን በታማኝነት የሚመሰክሩ እና በንግግራቸውና በአኗኗራቸው የክርስቶስን ባህሪ የሚያንፀባርቁ አማኞችን ለማፍራት እንተጋለን።'
 
@@ -23,6 +24,7 @@ export default function Home() {
           <Link to="/" className="border-b-2 border-[#8acdf4] px-1 py-3 text-[13px] font-medium text-white">Home</Link>
           <Link to="/about" className="px-1 py-3 text-[13px] font-medium text-[#b9c8d9] hover:text-white">About</Link>
           <Link to="/preview" className="px-1 py-3 text-[13px] font-medium text-[#b9c8d9] hover:text-white">Preview</Link>
+          <PublicLinks />
         </nav>
         <div className="flex items-center gap-2">
           <Link to="/login" className="hidden min-h-11 items-center rounded-[3px] border border-[#4e83b1] px-4 text-xs font-semibold text-white sm:inline-flex">Log in</Link>
@@ -57,6 +59,11 @@ export default function Home() {
           <div><span className="mb-6 block text-[10px] font-bold tracking-[2.4px] text-[#3477ad]">OUR PURPOSE</span><h2 className="m-0 font-display text-[34px] leading-[1.2] text-[#0b203a] sm:text-[clamp(34px,4vw,51px)]">A faith prepared<br /><span className="text-[#397eb4]">to give an answer.</span></h2></div>
           <MissionCard />
         </section>
+        <HomeProgrammeSections />
+        <div className="flex flex-wrap gap-4 px-7 pb-6 md:hidden">
+          <Link to="/programmes" className="text-sm font-semibold text-[#294765] underline">Training programmes</Link>
+          <Link to="/contact" className="text-sm font-semibold text-[#294765] underline">Contact</Link>
+        </div>
       </main>
 
       <footer className="flex flex-wrap items-center justify-between gap-5 bg-[#061426] px-7 py-9 text-white sm:px-[clamp(26px,7vw,112px)]">

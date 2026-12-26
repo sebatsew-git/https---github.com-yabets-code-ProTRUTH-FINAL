@@ -7,10 +7,11 @@ export const catalogRouter = Router()
 catalogRouter.use(requireAuth)
 
 catalogRouter.get('/courses', async (_request, response) => {
-  const [courses, categories, modules] = await Promise.all([
+  const [courses, categories, modules, outcomes] = await Promise.all([
     prisma.orm.public.Course.where({ status: 'PUBLISHED' }).orderBy(course => course.title.asc()).all(),
     prisma.orm.public.Category.all(),
     prisma.orm.public.Module.all(),
+    prisma.orm.public.CourseOutcome.all(),
   ])
   const categoryNames = new Map(categories.map(category => [category.id, category.name]))
   const courseModules = new Map<number, { id: number; title: string; description: string | null; sequence: number }[]>()
@@ -27,6 +28,8 @@ catalogRouter.get('/courses', async (_request, response) => {
     category: categoryNames.get(course.categoryId) ?? 'Uncategorized',
     level: course.level,
     duration: course.duration,
+    outcomes: outcomes.filter(outcome => outcome.courseId === course.id)
+      .sort((a, b) => a.sequence - b.sequence).map(outcome => outcome.outcomeText),
     modules: (courseModules.get(course.id) ?? []).sort((a, b) => a.sequence - b.sequence),
   })) })
 })

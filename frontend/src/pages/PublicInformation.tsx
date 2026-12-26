@@ -43,7 +43,7 @@ export function Programmes() {
     ['Learning Pathways', 'Browse the course catalogue to explore available courses and modules.'],
     ['Programme Requirements', 'Review the requirements for each available course before beginning.'],
   ]
-  return <div className="min-h-screen bg-[#f3f7fb] text-[#18243a]"><PublicHeader />
+  return <div className="site-church-background min-h-screen bg-[#f3f7fb] text-[#18243a]"><PublicHeader />
     <main className="mx-auto max-w-6xl px-5 py-14">
       <p className="text-xs font-bold tracking-widest text-[#3477ad]">PRO TRUTH TRAINING</p>
       <h1 className="mt-2 font-display text-4xl">Training Programmes</h1>
@@ -60,7 +60,7 @@ export function Contact() {
     try { await navigator.clipboard.writeText(message); setStatus('Enquiry copied.') }
     catch { setStatus('Copy is unavailable in this browser. Select and copy your message manually.') }
   }
-  return <div className="min-h-screen bg-[#f3f7fb] text-[#18243a]"><PublicHeader />
+  return <div className="site-church-background min-h-screen bg-[#f3f7fb] text-[#18243a]"><PublicHeader />
     <main className="mx-auto max-w-2xl px-5 py-14">
       <h1 className="font-display text-4xl">Contact & Enquiries</h1>
       <p className="mt-3 text-[#536077]">Prepare an enquiry about training programmes or learning resources.</p>

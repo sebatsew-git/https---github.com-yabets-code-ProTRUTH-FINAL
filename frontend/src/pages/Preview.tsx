@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 
 export default function Preview() {
   return (
-    <main className="min-h-screen bg-[#f3f7fb] text-[#101b2b]">
+    <main className="site-church-background min-h-screen bg-[#f3f7fb] text-[#101b2b]">
       <section className="relative h-[340px] overflow-hidden bg-[#0b2544] sm:h-[420px]">
         <img src="/images/church-front.webp" alt="Church exterior preview" className="h-full w-full object-cover object-center brightness-[.58]" />
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center text-white"><span className="mb-6 text-[10px] font-bold tracking-[2.4px] text-[#a9dafa]">WEBSITE PREVIEW</span><h1 className="m-0 font-display text-[48px] sm:text-[clamp(48px,7vw,76px)]">Pro TRUTH</h1><p className="mt-2 text-[10px] tracking-[3px] uppercase">Training & Development</p></div>

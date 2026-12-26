@@ -6,6 +6,31 @@
   --font-display: 'Playfair Display', Georgia, serif;
 }
 
+.site-frame {
+  min-height: 100vh;
+  background: #07182d url('/images/church-front.webp') center / cover fixed;
+}
+
+.site-church-background {
+  background-image: linear-gradient(rgba(239, 246, 252, .88), rgba(231, 242, 251, .93)), url('/images/church-front.webp') !important;
+  background-position: center 42%;
+  background-size: cover;
+  background-attachment: fixed;
+}
+
+.account-church-background {
+  background-image: linear-gradient(rgba(7, 24, 45, .72), rgba(7, 24, 45, .84)), url('/images/church-front.webp') !important;
+  background-position: center 42%;
+  background-size: cover;
+  background-attachment: fixed;
+}
+
+@media (max-width: 767px) {
+  .site-frame, .site-church-background, .account-church-background {
+    background-attachment: scroll;
+  }
+}
+
 @layer base {
   :where(a, button, input, select, textarea, summary):focus-visible {
     outline: 2px solid currentColor;

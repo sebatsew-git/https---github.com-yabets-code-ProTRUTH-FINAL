@@ -5,7 +5,7 @@ const mission = '1ኛ ጴጥሮስ 3፥15ን በመክተል፣ አማኞች ስ
 
 export default function About() {
   return (
-    <div className="min-h-screen bg-[#f3f7fb] text-[#101b2b]">
+    <div className="site-church-background min-h-screen bg-[#f3f7fb] text-[#101b2b]">
       <header className="flex min-h-[86px] items-center justify-between bg-[#07182d] px-5 text-white sm:px-[clamp(22px,7vw,112px)]">
         <Link to="/" className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-full border border-[#76bde9] text-xl text-[#a8dcfa]">✝</span><span className="text-[15px] tracking-[2px]">PRO <b className="text-[#a8dcfa]">TRUTH</b><small className="mt-1 block text-[8px] tracking-[1.7px] text-[#9aaec4]">TRAINING & DEVELOPMENT</small></span></Link>
         <nav aria-label="Main navigation" className="hidden items-center gap-8 md:flex"><Link to="/" className="text-[13px] text-[#b9c8d9] hover:text-white">Home</Link><Link to="/about" className="border-b-2 border-[#8acdf4] py-3 text-[13px] text-white">About</Link><Link to="/preview" className="text-[13px] text-[#b9c8d9] hover:text-white">Preview</Link></nav>

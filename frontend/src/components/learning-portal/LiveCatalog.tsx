@@ -9,6 +9,7 @@ type CatalogCourse = {
   category: string
   level: string
   duration: string
+  outcomes: string[]
   modules: { id: number; title: string; description: string | null; sequence: number }[]
 }
 
@@ -66,6 +67,10 @@ export function LiveCourseCatalog() {
         <p className="mt-3 whitespace-pre-wrap text-slate-700">{course.description}</p>
         <p className="mt-3 text-sm text-slate-600">Duration · {course.duration}</p>
       </article>
+      {course.outcomes?.length > 0 && <article className={card}>
+        <h2 className="text-xl font-bold text-[#18243a]">Learning objectives</h2>
+        <ul className="mt-3 list-disc space-y-2 pl-5 text-slate-700">{course.outcomes.map((outcome, index) => <li key={index}>{outcome}</li>)}</ul>
+      </article>}
       <h2 className="text-xl font-bold text-[#18243a]">Course modules</h2>
       {course.modules.length ? <ol className="grid gap-3">{course.modules.map((module, index) => <li className={card} key={module.id}>
         <h3 className="font-semibold text-[#18243a]">{index + 1}. {module.title}</h3>

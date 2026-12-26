@@ -36,7 +36,7 @@ export default function ChangePassword() {
   }
 
   return (
-    <main className="flex min-h-screen items-center bg-[#07182d] px-4 py-8">
+    <main className="account-church-background flex min-h-screen items-center bg-[#07182d] px-4 py-8">
       <form onSubmit={submit} className="mx-auto grid w-full max-w-md gap-4 rounded-2xl border border-[#dce1e9] bg-[#f3f7fb] p-6 shadow-[0_20px_60px_rgba(3,15,29,.28)]">
         <div>
           <h1 className="text-2xl font-bold">Set your password</h1>

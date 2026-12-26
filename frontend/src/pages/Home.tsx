@@ -14,7 +14,7 @@ function MissionCard({ compact = false }: { compact?: boolean }) {
 
 export default function Home() {
   return (
-    <div className="min-h-screen overflow-hidden bg-[#f3f7fb] text-[#101b2b]">
+    <div className="site-church-background min-h-screen overflow-hidden bg-[#f3f7fb] text-[#101b2b]">
       <header className="relative z-20 flex min-h-[86px] items-center justify-between bg-[#07182d] px-5 text-white sm:px-[clamp(22px,7vw,112px)]">
         <Link to="/" className="flex items-center gap-3 text-white no-underline" aria-label="Pro TRUTH home">
           <span className="grid size-10 place-items-center rounded-full border border-[#76bde9] text-xl text-[#a8dcfa]">✝</span>
